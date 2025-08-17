@@ -1,0 +1,152 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 2. Định nghĩa các ENUM (Các loại giá trị cố định)
+
+// Vai trò của thành viên trong một Server
+enum MemberRole {
+  ADMIN     // Quản trị viên, có mọi quyền
+  MODERATOR // Điều phối viên, có thể quản lý tin nhắn, thành viên
+  GUEST     // Thành viên thông thường
+}
+
+// Loại kênh trong một Server
+enum ChannelType {
+  TEXT  // Kênh chat văn bản
+  AUDIO // Kênh thoại
+  VIDEO // Kênh video
+}
+
+
+// 3. Định nghĩa các Model (Các bảng trong database)
+
+// Model Profile: Lưu trữ thông tin người dùng
+// Tên là Profile thay vì User để tránh nhầm lẫn với các model 'User' của các hệ thống xác thực.
+model Profile {
+  id        String   @id @default(cuid()) // Dùng CUID thay cho số nguyên để bảo mật hơn
+  userId    String   @unique // Đây là ID từ dịch vụ xác thực bên ngoài (Clerk, Supabase Auth,...)
+  name      String
+  imageUrl  String   @db.Text
+  email     String   @unique
+
+  // Quan hệ: Một Profile có thể thuộc nhiều Server (thông qua bảng Member)
+  members   Member[]
+  // Quan hệ: Một Profile có thể tạo nhiều Channel
+  channels  Channel[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Server Server[]
+}
+
+// Model Server: Lưu trữ thông tin về một cộng đồng/server
+model Server {
+  id         String   @id @default(cuid())
+  name       String
+  imageUrl   String   @db.Text
+  inviteCode String   @unique @default(cuid())
+
+  // Quan hệ: Một Server được sở hữu bởi một Profile (người tạo)
+  profileId  String
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  // Quan hệ: Một Server có nhiều thành viên (Members)
+  members    Member[]
+  // Quan hệ: Một Server có nhiều kênh (Channels)
+  channels   Channel[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Index để tối ưu tìm kiếm theo profileId
+  @@index([profileId])
+}
+
+// Model Member: Bảng trung gian, thể hiện mối quan hệ "Profile LÀ THÀNH VIÊN của Server"
+model Member {
+  id   String     @id @default(cuid())
+  role MemberRole @default(GUEST) // Vai trò mặc định là Guest
+
+  // Quan hệ: Một Member thuộc về một Profile
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  // Quan hệ: Một Member thuộc về một Server
+  serverId String
+  server   Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  // Quan hệ: Một Member có thể gửi nhiều tin nhắn
+  messages  Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Một người chỉ có thể là thành viên của một server một lần duy nhất
+  @@unique([profileId, serverId])
+  // Index để tối ưu tìm kiếm
+  @@index([profileId])
+  @@index([serverId])
+}
+
+// Model Channel: Lưu trữ thông tin về một kênh trong Server
+model Channel {
+  id   String      @id @default(cuid())
+  name String
+  type ChannelType @default(TEXT)
+
+  // Quan hệ: Một Channel được tạo bởi một Profile
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  
+  // Quan hệ: Một Channel thuộc về một Server
+  serverId String
+  server   Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  // Quan hệ: Một Channel có nhiều tin nhắn
+  messages Message[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  // Index để tối ưu tìm kiếm
+  @@index([profileId])
+  @@index([serverId])
+}
+
+
+// Model Message: Lưu trữ nội dung tin nhắn
+model Message {
+  id        String   @id @default(cuid())
+  content   String   @db.Text
+  fileUrl   String?  @db.Text // URL của file đính kèm, có thể có hoặc không
+
+  // Quan hệ: Một tin nhắn được gửi bởi một Member
+  memberId String
+  member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  // Quan hệ: Một tin nhắn thuộc về một Channel
+  channelId String
+  channel   Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  deleted   Boolean  @default(false) // Cờ để soft delete (xóa mềm)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Index để tối ưu tìm kiếm
+  @@index([memberId])
+  @@index([channelId])
+}
