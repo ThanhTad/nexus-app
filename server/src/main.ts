@@ -26,6 +26,8 @@ async function bootstrap() {
     }),
   );
 
+  app.setGlobalPrefix('api');
+
   // Lấy port từ biến môi trường, mặc định là 3000
   const port = process.env.PORT || 3000;
 
