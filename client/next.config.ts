@@ -6,10 +6,25 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "img.clerk.com", // Cho phép ảnh từ domain này
+        hostname: "img.clerk.com", // Cho phép ảnh đại diện từ Clerk
+        port: "",
+        pathname: "/**",
       },
-      // Thêm các hostname khác nếu bạn có ảnh từ các nguồn khác
+      {
+        protocol: "https",
+        hostname: "utfs.io", // Cho phép ảnh đã upload từ UploadThing
+        port: "",
+        pathname: "/**",
+      },
     ],
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: "http://localhost:3000/api/:path*",
+      },
+    ];
   },
 };
 

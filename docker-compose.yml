@@ -1,13 +1,11 @@
 # docker-compose.yml
-version: '3.8'
-
 services:
   # Database chính của ứng dụng
   postgres:
     image: postgres:15
     container_name: nexus_postgres
     environment:
-      POSTGRES_USER: nexus_admin       
+      POSTGRES_USER: nexus_admin
       POSTGRES_PASSWORD: nexus_123456
       POSTGRES_DB: nexus_db
     ports:
