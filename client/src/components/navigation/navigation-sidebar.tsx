@@ -1,4 +1,5 @@
 // client/src/components/navigation/navigation-sidebar.tsx
+"use client";
 
 import { UserButton } from "@clerk/nextjs";
 
