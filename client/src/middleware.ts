@@ -7,6 +7,7 @@ const isPublicRoute = createRouteMatcher([
   "/sign-in(.*)", // Trang đăng nhập và các trang con của nó
   "/sign-up(.*)", // Trang đăng ký và các trang con của nó
   "/api/webhook(.*)", // Tất cả các API webhook
+  "/api/uploadthing(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, req) => {
