@@ -11,7 +11,7 @@ import { ServersService } from './servers.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { AuthGuard } from 'src/auth/guards/auth.guard';
 import { GetUserId } from 'src/auth/decorators/get-user.decorator';
-import { ServiceMemberGuard } from 'src/auth/guards/server-member.guard';
+import { ServerMemberGuard } from 'src/auth/guards/server-member.guard';
 import { RoleGuard } from 'src/auth/guards/role.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { MemberRole } from '@prisma/client';
@@ -47,7 +47,7 @@ export class ServersController {
    * PATCH /api/servers/:serverId/invite-code
    */
   @Patch(':serverId/invite-code')
-  @UseGuards(ServiceMemberGuard, RoleGuard)
+  @UseGuards(ServerMemberGuard, RoleGuard)
   @Roles(MemberRole.ADMIN, MemberRole.MODERATOR)
   updateInviteCode(@Param('serverId') serverId: string) {
     return this.serversService.updateInviteCode(serverId);
@@ -63,5 +63,15 @@ export class ServersController {
     @GetUserId() userId: string,
   ) {
     return this.serversService.joinServerByInvite(inviteCode, userId);
+  }
+
+  /**
+   * Endpoint 5: Lấy thông tin chi tiết của một server
+   * GET /api/servers/:serverId
+   */
+  @Get(':serverId')
+  @UseGuards(ServerMemberGuard)
+  findOne(@Param('serverId') serverId: string) {
+    return this.serversService.findOne(serverId);
   }
 }

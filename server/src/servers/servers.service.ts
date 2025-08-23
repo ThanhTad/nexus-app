@@ -133,4 +133,40 @@ export class ServersService {
     });
     return updateServer;
   }
+
+  /**
+   * Lấy thông tin chi tiết của một server,
+   * bao gồm cả kênh và thành viên.
+   * @param serverId - ID của server
+   * @param userId - ID của người dùng yêu cầu (để kiểm tra quyền)
+   */
+  async findOne(serverId: string) {
+    const server = await this.prisma.server.findUnique({
+      where: {
+        id: serverId,
+      },
+      include: {
+        channels: {
+          orderBy: {
+            createdAt: 'asc',
+          },
+        },
+        members: {
+          include: {
+            profile: true,
+          },
+          orderBy: {
+            role: 'asc',
+          },
+        },
+      },
+    });
+
+    if (!server) {
+      throw new NotFoundException(
+        'Server not found or you do not have permission.',
+      );
+    }
+    return server;
+  }
 }

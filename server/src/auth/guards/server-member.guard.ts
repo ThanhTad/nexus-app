@@ -17,7 +17,7 @@ declare module 'express-serve-static-core' {
 }
 
 @Injectable()
-export class ServiceMemberGuard implements CanActivate {
+export class ServerMemberGuard implements CanActivate {
   constructor(private prisma: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
