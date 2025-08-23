@@ -59,7 +59,7 @@ const LandingPage = () => {
 
         {/* Hiển thị cho người dùng ĐÃ đăng nhập */}
         <SignedIn>
-          <Link href="/servers/@me">
+          <Link href="/servers/me">
             <Button size="lg">Open Nexus</Button>
           </Link>
         </SignedIn>
