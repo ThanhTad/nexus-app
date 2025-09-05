@@ -1,5 +1,5 @@
 // client/src/hooks/use-modal-store.ts
-import { ChannelType, Server } from "@/types";
+import { Channel, ChannelType, Server } from "@/types";
 import { create } from "zustand";
 
 export type ModalType =
@@ -7,15 +7,25 @@ export type ModalType =
   | "invite"
   | "editServer"
   | "members"
-  | "createChannel";
+  | "createChannel"
+  | "messageFile"
+  | "deleteMessage";
+
+export interface ModalQuery {
+  serverId?: string;
+  channelId?: string;
+  messageId?: string;
+  conversationId?: string;
+  [key: string]: string | number | boolean | null | undefined;
+}
 
 interface ModalData {
   server?: Server;
   channelType?: ChannelType;
   // Các dữ liệu khác cho các modal tương lai có thể thêm vào đây
-  // channel?: Channel;
-  // apiUrl?: string;
-  // query?: Record<string, any>;
+  channel?: Channel;
+  apiUrl?: string;
+  query?: ModalQuery;
 }
 
 interface ModalStore {

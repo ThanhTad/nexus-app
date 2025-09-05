@@ -1,14 +1,39 @@
 "use client";
 
-import { Member, MemberRole, Profile } from "@/types";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
-import { useParams } from "next/navigation";
-
+import { Member, Profile, Server, MemberRole } from "@/types";
+import {
+  ShieldAlert,
+  ShieldCheck,
+  MoreVertical,
+  Gavel,
+  Loader2,
+  Check,
+  ShieldQuestion,
+  Shield,
+} from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/user-avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuTrigger,
+  DropdownMenuSubTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useCurrentMember } from "../providers/member-provider";
+import { useState } from "react";
+import { useApiClient } from "@/hooks/use-api-client";
+import { changeMemberRole, kickMember } from "@/lib/api/client/servers";
+import { canManageMember } from "@/lib/permissions";
 
 interface ServerMemberProps {
   member: Member & { profile: Profile };
+  server: Server;
 }
 
 const roleIconMap = {
@@ -16,40 +41,129 @@ const roleIconMap = {
   [MemberRole.MODERATOR]: (
     <ShieldCheck className="h-4 w-4 ml-2 text-indigo-500" />
   ),
-  [MemberRole.ADMIN]: <ShieldAlert className="h-4 w-4 ml-2 text-rose-500" />,
+  [MemberRole.ADMIN]: <ShieldAlert className="h-4 w-4 text-rose-500" />,
 };
 
-export const ServerMember = ({ member }: ServerMemberProps) => {
+export const ServerMember = ({ member, server }: ServerMemberProps) => {
   const params = useParams();
-  //   const router = useRouter();
+  const router = useRouter();
+  const apiClient = useApiClient();
+  const { member: currentMember } = useCurrentMember(); // Lấy thông tin người dùng hiện tại
 
-  const icon = roleIconMap[member.role];
+  const [loadingId, setLoadingId] = useState("");
+  const [optimisticRole, setOptimisticRole] = useState(member.role);
 
-  // TODO: Implement direct messages
-  const onClick = () => {};
+  if (!currentMember) return null;
+
+  const icon = roleIconMap[optimisticRole];
+
+  // Logic điều hướng khi click vào thành viên
+  const onClick = () => {
+    // Không cho click vào chính mình
+    if (member.profileId === currentMember.profileId) {
+      return;
+    }
+    router.push(`/servers/${params?.serverId}/conversations/${member.id}`);
+  };
+
+  // Logic thay đổi vai trò
+  const onRoleChange = async (role: MemberRole) => {
+    setLoadingId(member.id);
+    setOptimisticRole(role); // optimistic update
+    try {
+      await changeMemberRole(apiClient, server.id, member.id, role);
+    } catch (error) {
+      console.error(error);
+      setOptimisticRole(member.role); // rollback nếu lỗi
+    } finally {
+      setLoadingId("");
+    }
+  };
+
+  // Logic kick thành viên
+  const onKick = async () => {
+    setLoadingId(member.id);
+    try {
+      await kickMember(apiClient, server.id, member.id);
+      // optimistic: xóa member khỏi UI mà không cần refresh
+      router.refresh();
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoadingId("");
+    }
+  };
+
+  const canManage = canManageMember(currentMember, member);
 
   return (
-    <button
-      onClick={onClick}
-      className={cn(
-        "group px-2 py-2 rounded-md flex items-center gap-x-2 w-full hover:bg-zinc-700/10 dark:hover:bg-zinc-700/50 transition mb-1",
-        params?.memberId === member.id && "bg-zinc-700/20 dark:bg-zinc-700"
+    <div className="group px-2 py-2 rounded-md flex items-center gap-x-2 w-full hover:bg-zinc-700/10 dark:hover:bg-zinc-700/50 transition mb-1 relative">
+      <button onClick={onClick} className="flex items-center gap-x-2 w-full">
+        <UserAvatar
+          src={member.profile.imageUrl}
+          className="h-8 w-8 md:h-8 md:w-8"
+          userId={member.profile.userId}
+        />
+        <p
+          className={cn(
+            "font-semibold text-sm text-zinc-500 group-hover:text-zinc-600 dark:text-zinc-400 dark:group-hover:text-zinc-300 transition",
+            params?.memberId === member.id &&
+              "text-primary dark:text-zinc-200 dark:group-hover:text-white"
+          )}
+        >
+          {member.profile.name}
+        </p>
+        {icon}
+      </button>
+
+      {/* Menu quản lý */}
+      {canManage && loadingId !== member.id && (
+        <div className="hidden group-hover:block ml-auto">
+          <DropdownMenu>
+            <DropdownMenuTrigger>
+              <MoreVertical className="h-4 w-4 text-zinc-500" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="left">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="flex items-center">
+                  <ShieldQuestion className="w-4 h-4 mr-2" />
+                  <span>Role</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuPortal>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuItem
+                      onClick={() => onRoleChange(MemberRole.GUEST)}
+                    >
+                      <Shield className="h-4 w-4 mr-2" />
+                      Guest
+                      {optimisticRole === MemberRole.GUEST && (
+                        <Check className="h-4 w-4 ml-auto" />
+                      )}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => onRoleChange(MemberRole.MODERATOR)}
+                    >
+                      <ShieldCheck className="h-4 w-4 mr-2" />
+                      Moderator
+                      {optimisticRole === MemberRole.MODERATOR && (
+                        <Check className="h-4 w-4 ml-auto" />
+                      )}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuPortal>
+              </DropdownMenuSub>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onKick}>
+                <Gavel className="h-4 w-4 mr-2" />
+                Kick {member.profile.name}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       )}
-    >
-      <UserAvatar
-        src={member.profile.imageUrl}
-        className="h-8 w-8 md:h-8 md:w-8"
-      />
-      <p
-        className={cn(
-          "font-semibold text-sm text-zinc-500 group-hover:text-zinc-600 dark:text-zinc-400 dark:group-hover:text-zinc-300 transition",
-          params?.memberId === member.id &&
-            "text-primary dark:text-zinc-200 dark:group-hover:text-white"
-        )}
-      >
-        {member.profile.name}
-      </p>
-      {icon}
-    </button>
+      {loadingId === member.id && (
+        <Loader2 className="animate-spin text-zinc-500 ml-auto w-4 h-4" />
+      )}
+    </div>
   );
 };

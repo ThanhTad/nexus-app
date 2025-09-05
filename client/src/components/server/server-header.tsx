@@ -49,7 +49,7 @@ export const ServerHeader = ({ server, role }: ServerHeaderProps) => {
       <DropdownMenuContent className="w-56 font-medium text-black dark:text-neutral-400 space-y-[2px]">
         {isModerator && (
           <DropdownMenuItem
-            onClick={() => onOpen("invite")}
+            onClick={() => onOpen("invite", { server })}
             className={`${baseItem} text-indigo-600 dark:text-indigo-400`}
           >
             Invite People
@@ -67,7 +67,7 @@ export const ServerHeader = ({ server, role }: ServerHeaderProps) => {
         )}
         {isAdmin && (
           <DropdownMenuItem
-            onClick={() => onOpen("members")}
+            onClick={() => onOpen("members", { server })}
             className={baseItem}
           >
             Manage Members
@@ -76,7 +76,7 @@ export const ServerHeader = ({ server, role }: ServerHeaderProps) => {
         )}
         {isModerator && (
           <DropdownMenuItem
-            onClick={() => onOpen("createChannel")}
+            onClick={() => onOpen("createChannel", { server })}
             className={baseItem}
           >
             Create Channel

@@ -1,23 +1,34 @@
-import { redirect } from "next/navigation";
-import { ChannelType, Channel, MemberWithProfile, FullServer } from "@/types";
+"use client";
 
-import { currentProfile } from "@/lib/current-profile";
-
+import {
+  ChannelType,
+  Channel,
+  MemberWithProfile,
+  FullServer,
+  Profile,
+} from "@/types";
 import { ServerHeader } from "./server-header";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { ServerChannel } from "./server-channel";
 import { ServerSection } from "./server-section";
-import { ServerMember } from "./server-member";
+import { useCurrentMember } from "../providers/member-provider";
+import { ServerSidebarSkeleton } from "./server-sidebar-skeleton";
+import { ServerProfileSection } from "./server-sidebar-client";
 // import { ServerSearch } from "./server-search";
 
 interface ServerSidebarProps {
   server: FullServer;
+  profile: Profile;
 }
 
-export const ServerSidebar = async ({ server }: ServerSidebarProps) => {
-  const profile = await currentProfile();
-  if (!profile) return redirect("/");
+export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
+  const { member: currentMember } = useCurrentMember();
+
+  // Nếu không có member, có thể hiển thị trạng thái loading hoặc null
+  if (!currentMember) {
+    return <ServerSidebarSkeleton />;
+  }
 
   // Phân loại kênh
   const textChannels = server.channels.filter(
@@ -30,14 +41,9 @@ export const ServerSidebar = async ({ server }: ServerSidebarProps) => {
     (channel: Channel) => channel.type === ChannelType.VIDEO
   );
 
-  // Lấy danh sách thành viên (loại bỏ chính mình ra khỏi danh sách)
-  const members = server.members.filter(
-    (member: MemberWithProfile) => member.profileId !== profile.id
-  );
-
   // Xác định vai trò của người dùng hiện tại trong server
   const role = server.members.find(
-    (member: MemberWithProfile) => member.profileId === profile.id
+    (member: MemberWithProfile) => member.profileId === currentMember.profileId
   )?.role;
 
   return (
@@ -112,24 +118,10 @@ export const ServerSidebar = async ({ server }: ServerSidebarProps) => {
             </div>
           </div>
         )}
-
-        {/* Hiển thị danh sách thành viên */}
-        {!!members.length && (
-          <div className="mb-2">
-            <ServerSection
-              sectionType="members"
-              role={role}
-              label="Members"
-              server={server}
-            />
-            <div className="space-y-[2px]">
-              {members.map((member: MemberWithProfile) => (
-                <ServerMember key={member.id} member={member} />
-              ))}
-            </div>
-          </div>
-        )}
       </ScrollArea>
+      <div className="mt-auto p-2">
+        <ServerProfileSection profile={profile} />
+      </div>
     </div>
   );
 };

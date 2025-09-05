@@ -3,8 +3,6 @@
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
-
 import {
   Dialog,
   DialogContent,
@@ -26,7 +24,8 @@ import { Button } from "@/components/ui/button";
 import { FileUpload } from "@/components/file-upload";
 import { useModalStore } from "@/hooks/use-modal-store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@clerk/nextjs";
+import { useApiClient } from "@/hooks/use-api-client";
+import { createServer } from "@/lib/api/client/servers";
 
 // Zod schema để validate form
 const formSchema = z.object({
@@ -40,7 +39,7 @@ export const CreateServerModal = () => {
 
   const queryClient = useQueryClient();
 
-  const { getToken } = useAuth();
+  const apiClient = useApiClient();
 
   const isModalOpen = isOpen && type === "createServer";
 
@@ -54,13 +53,9 @@ export const CreateServerModal = () => {
 
   const { mutate, isPending } = useMutation({
     // Hàm mutation sẽ gọi API
-    mutationFn: async (values: z.infer<typeof formSchema>) => {
-      const token = await getToken();
-      return axios.post("/api/servers", values, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+    mutationFn: (values: { name: string; imageUrl: string }) => {
+      // Truyền apiClient vào làm tham số đầu tiên
+      return createServer(apiClient, values);
     },
     // Xử lý khi mutation thành công
     onSuccess: () => {

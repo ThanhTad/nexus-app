@@ -15,30 +15,41 @@ export const NavigationItem = ({ id, imageUrl, name }: NavigationItemProps) => {
   const params = useParams();
   const router = useRouter();
 
+  const isActive = params?.serverId === id;
+
   const onClick = () => {
+    if (isActive) return;
     router.push(`/servers/${id}`);
   };
 
   return (
     <ActionTooltip side="right" align="center" label={name}>
-      <button onClick={onClick} className="group relative flex items-center">
+      {/* 
+        Sử dụng `div` thay vì `button` nếu không muốn hiệu ứng focus mặc định.
+        Hoặc vẫn có thể dùng `button` nhưng thêm các class để reset style.
+      */}
+      <div
+        onClick={onClick}
+        className="group relative flex items-center cursor-pointer"
+      >
+        {/* Thanh chỉ báo active ở bên trái */}
         <div
           className={cn(
             "absolute left-0 bg-primary rounded-r-full transition-all w-[4px]",
-            params?.serverId !== id && "group-hover:h-[20px]",
-            params?.serverId === id ? "h-[36px]" : "h-[8px]"
+            !isActive && "group-hover:h-[20px]",
+            isActive ? "h-[36px]" : "h-[8px]"
           )}
         />
+        {/* Icon server */}
         <div
           className={cn(
             "relative group flex mx-3 h-[48px] w-[48px] rounded-[24px] group-hover:rounded-[16px] transition-all overflow-hidden",
-            params?.serverId === id &&
-              "bg-primary/10 text-primary rounded-[16px]"
+            isActive && "bg-primary/10 text-primary rounded-[16px]" // Style khi active
           )}
         >
-          <Image fill src={imageUrl} alt="Channel" />
+          <Image fill src={imageUrl} alt="Server" />
         </div>
-      </button>
+      </div>
     </ActionTooltip>
   );
 };

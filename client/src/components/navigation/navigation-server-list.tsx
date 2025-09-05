@@ -1,31 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
 
 import { NavigationItem } from "./navigation-item";
-import { Server } from "@/types";
 import { ServerSkeleton } from "../loaders/server-skeleton";
 import { useAuth } from "@clerk/nextjs";
+import { getMyServers } from "@/lib/api/client/servers";
+import { useApiClient } from "@/hooks/use-api-client";
 
 export const NavigationServerList = () => {
-  const { getToken, isSignedIn } = useAuth();
-
-  const fetchServers = async (): Promise<Server[]> => {
-    try {
-      const token = await getToken(); // Lấy token
-      const response = await axios.get("/api/servers", {
-        headers: {
-          Authorization: `Bearer ${token}`, // Đính kèm token vào header
-        },
-      });
-      return response.data;
-    } catch (error) {
-      console.error("Error fetching servers:", error);
-      // Ném lỗi để React Query có thể bắt và chuyển sang trạng thái isError
-      throw new Error("Failed to fetch servers");
-    }
-  };
+  const { isSignedIn } = useAuth();
+  const apiClient = useApiClient();
 
   const {
     data: servers,
@@ -33,8 +18,8 @@ export const NavigationServerList = () => {
     isError,
   } = useQuery({
     queryKey: ["servers"],
-    queryFn: fetchServers,
-    enabled: isSignedIn, // Chỉ thực hiện truy vấn nếu người dùng đã đăng nhập
+    queryFn: () => getMyServers(apiClient),
+    enabled: isSignedIn,
   });
 
   if (isLoading) {
