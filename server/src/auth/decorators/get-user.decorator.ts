@@ -3,7 +3,9 @@ import {
   ExecutionContext,
   InternalServerErrorException,
 } from '@nestjs/common';
+import { Profile } from '@prisma/client';
 import { Request } from 'express';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { ClerkClaims } from 'src/types/clerk';
 
 export const GetAuth = createParamDecorator(
@@ -28,5 +30,24 @@ export const GetUserId = createParamDecorator(
       );
     }
     return claims.sub;
+  },
+);
+
+export const GetProfile = createParamDecorator(
+  async (data: unknown, ctx: ExecutionContext): Promise<Profile> => {
+    const req = ctx.switchToHttp().getRequest<Request>();
+    const userId = req.auth?.sub;
+    if (!userId) {
+      throw new InternalServerErrorException('User ID not found');
+    }
+
+    // Cần inject PrismaService vào đây
+    const prisma = new PrismaService(); // Cách đơn giản, cách tốt hơn là dùng custom pipe
+    const profile = await prisma.profile.findUnique({ where: { userId } });
+    if (!profile) {
+      throw new InternalServerErrorException('Profile not found');
+    }
+
+    return profile;
   },
 );

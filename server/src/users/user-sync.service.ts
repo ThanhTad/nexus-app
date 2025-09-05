@@ -13,11 +13,11 @@ export class UserSyncService {
     try {
       switch (event.type) {
         case 'user.created':
-          await this.handleUserCreated(event.data);
+          await this.handleUserCreatedOrUpdated(event.data);
           break;
 
         case 'user.updated':
-          await this.handleUserUpdated(event.data);
+          await this.handleUserCreatedOrUpdated(event.data);
           break;
 
         case 'user.deleted':
@@ -36,59 +36,31 @@ export class UserSyncService {
     }
   }
 
-  private async handleUserCreated(data: UserJSON) {
+  private async handleUserCreatedOrUpdated(data: UserJSON) {
     const primaryEmail = this.getPrimaryEmail(data);
     if (!primaryEmail) {
-      this.logger.error(
-        `User ${data.id} has no primary email. Skipping creation.`,
-      );
+      this.logger.error(`User ${data.id} has no primary email. Skipping sync.`);
       return;
     }
 
-    this.logger.log(`Upserting profile for new user: ${data.id}`);
+    this.logger.log(`Upserting profile for user: ${data.id}`);
 
     await this.prisma.profile.upsert({
-      where: { userId: data.id },
+      where: { userId: data.id }, // Tìm theo userId
+      // Dữ liệu để cập nhật nếu đã tồn tại
       update: {
         email: primaryEmail,
-        name: this.getFullName(data) || 'New User',
+        name: this.getFullName(data) || primaryEmail, // <-- Sửa lại ở đây
         imageUrl: data.image_url,
       },
+      // Dữ liệu để tạo mới nếu chưa tồn tại
       create: {
         userId: data.id,
         email: primaryEmail,
-        name: this.getFullName(data) || 'New User',
+        name: this.getFullName(data) || primaryEmail, // <-- Sửa lại ở đây
         imageUrl: data.image_url,
       },
     });
-  }
-
-  private async handleUserUpdated(data: UserJSON) {
-    const primaryEmail = this.getPrimaryEmail(data);
-    if (!primaryEmail) {
-      this.logger.warn(
-        `User ${data.id} update skipped: No primary email found.`,
-      );
-      return;
-    }
-
-    this.logger.log(`Updating profile for user: ${data.id}`);
-    try {
-      await this.prisma.profile.update({
-        where: { userId: data.id },
-        data: {
-          email: primaryEmail,
-          name: this.getFullName(data),
-          imageUrl: data.image_url,
-        },
-      });
-    } catch (error) {
-      this.logger.error(
-        `Failed to update profile for user ${data.id}: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
   }
 
   private async handleUserDeleted(data: { id?: string; deleted: boolean }) {

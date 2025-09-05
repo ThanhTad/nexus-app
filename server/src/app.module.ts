@@ -8,6 +8,10 @@ import { ConfigModule } from '@nestjs/config';
 import { ClerkModule } from './clerk/clerk.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ChannelsModule } from './channels/channels.module';
+import { ChatModule } from './chat/chat.module';
+import { MessagesModule } from './messages/messages.module';
+import { MembersModule } from './members/members.module';
 
 @Module({
   imports: [
@@ -20,6 +24,10 @@ import { PrismaModule } from './prisma/prisma.module';
     ServersModule,
     WebhooksModule,
     PrismaModule,
+    ChannelsModule,
+    ChatModule,
+    MessagesModule,
+    MembersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

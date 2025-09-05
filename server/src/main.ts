@@ -2,6 +2,7 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
+import * as bodyParser from 'body-parser';
 
 async function bootstrap() {
   // Tạo một logger riêng cho quá trình bootstrap
@@ -27,6 +28,8 @@ async function bootstrap() {
   );
 
   app.setGlobalPrefix('api');
+
+  app.use('/api/webhooks/clerk', bodyParser.raw({ type: '*/*' }));
 
   // Lấy port từ biến môi trường, mặc định là 3000
   const port = process.env.PORT || 3000;
