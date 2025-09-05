@@ -5,6 +5,10 @@
 // nhận được từ API. Nó giúp frontend độc lập hoàn toàn với
 // cơ sở dữ liệu và ORM của backend.
 // =================================================================
+import type { Server as HttpServer } from "http";
+import { Socket } from "net";
+import { NextApiResponse } from "next";
+import { Server as SocketIOServer } from "socket.io";
 
 // -----------------------------------------------------------------
 // ENUMS
@@ -87,6 +91,17 @@ export interface Member {
   updatedAt: Date;
 }
 
+export interface Message {
+  id: string;
+  content: string;
+  fileUrl: string | null;
+  memberId: string;
+  channelId: string;
+  deleted: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 // -----------------------------------------------------------------
 // COMBINED / NESTED TYPES
 // -----------------------------------------------------------------
@@ -134,6 +149,19 @@ export type MemberWithProfile = Member & {
 export type ChannelWithDetails = Channel & {
   server: Server;
   profile: Profile;
+};
+
+export type MessageWithMemberWithProfile = Message & {
+  member: Member & {
+    profile: Profile;
+  };
+};
+
+// Định nghĩa cấu trúc dữ liệu mà API phân trang trả về
+// Nó là một kiểu generic, có thể chứa bất kỳ loại item nào
+export type PaginatedResponse<T> = {
+  items: T[];
+  nextCursor: string | null;
 };
 
 // 4. Types cho State Management (Zustand Stores)
@@ -189,4 +217,17 @@ export interface ModalStore {
   isOpen: boolean;
   onOpen: (type: ModalType, data?: ModalData) => void;
   onClose: () => void;
+}
+
+export type NextApiResponseServerIo = NextApiResponse & {
+  socket: Socket & {
+    server: HttpServer & {
+      io?: SocketIOServer;
+    };
+  };
+};
+
+export interface PaginatedMessagesResponse {
+  items: MessageWithMemberWithProfile[];
+  nextCursor: string | null;
 }
