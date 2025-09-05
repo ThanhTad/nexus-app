@@ -11,6 +11,8 @@ import { ModalProvider } from "@/components/providers/modal-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 
 import { cn } from "@/lib/utils";
+import { SocketProvider } from "@/components/providers/socket-provider";
+import { PresenceProvider } from "@/components/providers/presence-provider";
 
 // Cấu hình font chữ (ví dụ: Open Sans)
 const font = Open_Sans({ subsets: ["latin"] });
@@ -43,14 +45,18 @@ export default function RootLayout({
             enableSystem
             storageKey="nexus-theme" // Key để lưu theme trong localStorage
           >
-            {/* QueryProvider cho React Query (TanStack Query) */}
-            <QueryProvider>
-              {/* ModalProvider đảm bảo modal chỉ render ở phía client */}
-              <ModalProvider />
+            <SocketProvider>
+              {/* QueryProvider cho React Query (TanStack Query) */}
+              <PresenceProvider>
+                <QueryProvider>
+                  {/* ModalProvider đảm bảo modal chỉ render ở phía client */}
+                  <ModalProvider />
 
-              {/* Nội dung chính của các trang sẽ được render ở đây */}
-              {children}
-            </QueryProvider>
+                  {/* Nội dung chính của các trang sẽ được render ở đây */}
+                  {children}
+                </QueryProvider>
+              </PresenceProvider>
+            </SocketProvider>
           </ThemeProvider>
         </body>
       </html>

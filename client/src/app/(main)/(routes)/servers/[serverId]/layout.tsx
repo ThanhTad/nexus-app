@@ -1,9 +1,12 @@
 // client/src/app/(main)/(routes)/servers/[serverId]/layout.tsx
 
+import { ChannelLayout } from "@/components/layout/channel-layout";
+import { MemberSidebar } from "@/components/member/member-sidebar";
+import { MemberProvider } from "@/components/providers/member-provider";
 import { ServerSidebar } from "@/components/server/server-sidebar";
-import { getServerDetails } from "@/lib/api";
-import { currentProfile } from "@/lib/current-profile";
-import { RedirectToSignIn } from "@clerk/nextjs";
+import { getMyMemberInfoSC } from "@/lib/api/server/members";
+import { getServerDetailsSC } from "@/lib/api/server/servers";
+import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 const ServerLayout = async ({
@@ -14,31 +17,44 @@ const ServerLayout = async ({
   params: { serverId: string };
 }) => {
   const resolvedParams = await params;
-  const profile = await currentProfile();
-
-  // Nếu không có profile, render component RedirectToSignIn
-  // Nó sẽ xử lý việc chuyển hướng người dùng đến trang đăng nhập
-  if (!profile) {
-    return <RedirectToSignIn />;
+  // 1. Kiểm tra đăng nhập trước tiên
+  const { userId } = await auth();
+  if (!userId) {
+    // Middleware của Clerk sẽ xử lý, nhưng đây là một lớp bảo vệ an toàn
+    return redirect("/sign-in");
   }
 
-  // Logic kiểm tra xem người dùng có phải là thành viên của server không
-  const server = await getServerDetails(resolvedParams.serverId);
+  // 2. Fetch đồng thời cả server details và thông tin member (bao gồm cả profile)
+  // Chỉ cần 2 API call thay vì 3.
+  const [server, member] = await Promise.all([
+    getServerDetailsSC(resolvedParams.serverId),
+    getMyMemberInfoSC(resolvedParams.serverId),
+  ]);
 
-  // Nếu không tìm thấy server (hoặc người dùng không phải thành viên),
-  // chuyển hướng về trang chủ
-  if (!server) {
+  // 3. Kiểm tra kết quả
+  // Nếu không có server, hoặc user không phải là thành viên -> redirect
+  if (!server || !member) {
+    return redirect("/"); // Redirect về trang chủ an toàn hơn
+  }
+
+  // 4. Lấy profile từ object member đã có. KHÔNG cần gọi API riêng.
+  const profile = member.profile;
+
+  // 5. Kiểm tra nếu profile bị thiếu (lỗi dữ liệu không nhất quán)
+  if (!profile) {
+    console.error("Profile not found for a valid member. Data inconsistency!");
     return redirect("/");
   }
 
-  // Nếu mọi thứ hợp lệ, render layout bình thường
+  // 6. Render layout, bọc mọi thứ trong Provider
   return (
-    <div className="h-full">
-      <div className="hidden md:flex h-full w-60 z-20 flex-col fixed inset-y-0">
-        <ServerSidebar server={server} />
-      </div>
-      <main className="h-full md:pl-60">{children}</main>
-    </div>
+    <MemberProvider member={member}>
+      <ChannelLayout
+        left={<ServerSidebar server={server} profile={profile} />}
+        main={children}
+        right={<MemberSidebar serverId={resolvedParams.serverId} />}
+      />
+    </MemberProvider>
   );
 };
 

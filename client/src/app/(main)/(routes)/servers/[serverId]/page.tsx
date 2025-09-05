@@ -1,7 +1,7 @@
 // client/src/app/(main)/(routes)/servers/[serverId]/page.tsx
 
-import { getServerDetails } from "@/lib/api";
-import { currentProfile } from "@/lib/current-profile";
+import { getMyProfileSC } from "@/lib/api/server/profiles";
+import { getServerDetailsSC } from "@/lib/api/server/servers";
 import { RedirectToSignIn } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 
@@ -14,7 +14,7 @@ interface ServerIdPageProps {
 const ServerIdPage = async ({ params }: ServerIdPageProps) => {
   const resolvedParams = await params;
   // 1. Lấy profile của người dùng hiện tại
-  const profile = await currentProfile();
+  const profile = await getMyProfileSC();
 
   if (!profile) {
     return <RedirectToSignIn />;
@@ -22,7 +22,7 @@ const ServerIdPage = async ({ params }: ServerIdPageProps) => {
 
   // 2. Tìm server và đảm bảo người dùng là thành viên
   // Sau đó, tìm kênh đầu tiên trong server đó có tên là "general"
-  const server = await getServerDetails(resolvedParams.serverId);
+  const server = await getServerDetailsSC(resolvedParams.serverId);
 
   // Lấy kênh "general" đầu tiên từ kết quả
   const initialChannel = server?.channels?.find(

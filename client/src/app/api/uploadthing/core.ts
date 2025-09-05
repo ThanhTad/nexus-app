@@ -20,6 +20,11 @@ export const ourFileRouter = {
       console.log("Upload complete for userId:", metadata.userId);
       console.log("file url", file.url);
     }),
+  messageFile: f(["image", "pdf"])
+    .middleware(async () => {
+      return await handleAuth();
+    })
+    .onUploadComplete(() => {}),
 } satisfies FileRouter;
 
 export type OurFileRouter = typeof ourFileRouter;

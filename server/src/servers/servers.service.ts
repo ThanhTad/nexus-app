@@ -113,6 +113,14 @@ export class ServersService {
     });
 
     if (!server) {
+      const existingServer = await this.prisma.server.findFirst({
+        where: {
+          inviteCode: inviteCode,
+          members: { some: { profileId: profile.id } },
+        },
+      });
+      if (existingServer) return existingServer;
+
       throw new NotFoundException(
         'Server not found or you are already a member',
       );
