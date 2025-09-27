@@ -35,21 +35,21 @@ enum ChannelType {
 // Model Profile: Lưu trữ thông tin người dùng
 // Tên là Profile thay vì User để tránh nhầm lẫn với các model 'User' của các hệ thống xác thực.
 model Profile {
-  id        String   @id @default(cuid()) // Dùng CUID thay cho số nguyên để bảo mật hơn
-  userId    String   @unique // Đây là ID từ dịch vụ xác thực bên ngoài (Clerk, Supabase Auth,...)
+   id        String   @id @default(cuid())
+  userId    String   @unique // Clerk User ID
   name      String
   imageUrl  String   @db.Text
   email     String   @unique
 
-  // Quan hệ: Một Profile có thể thuộc nhiều Server (thông qua bảng Member)
-  members   Member[]
-  // Quan hệ: Một Profile có thể tạo nhiều Channel
-  channels  Channel[]
+  servers         Server[]
+  members         Member[]
+  channels        Channel[]
+  conversationsAsP1 Conversation[] @relation("ConversationProfileOne")
+  conversationsAsP2 Conversation[] @relation("ConversationProfileTwo")
+  directMessages  DirectMessage[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  Server Server[]
 }
 
 // Model Server: Lưu trữ thông tin về một cộng đồng/server
@@ -149,4 +149,45 @@ model Message {
   // Index để tối ưu tìm kiếm
   @@index([memberId])
   @@index([channelId])
+}
+
+// Model Conversation: Đại diện cho một cuộc trò chuyện giữa hai người
+model Conversation {
+  id String @id @default(cuid())
+
+  profileOneId String
+  profileOne   Profile @relation("ConversationProfileOne", fields: [profileOneId], references: [id], onDelete: Cascade)
+
+  profileTwoId String
+  profileTwo   Profile @relation("ConversationProfileTwo", fields: [profileTwoId], references: [id], onDelete: Cascade)
+  
+  directMessages DirectMessage[]
+
+  lastMessageAt  DateTime @default(now())
+
+  @@unique([profileOneId, profileTwoId], name: "profileOneId_profileTwoId")
+  // Index trên profileTwoId. Hữu ích khi tìm các cuộc trò chuyện của một người (WHERE profileOneId = X OR profileTwoId = X)
+  @@index([profileTwoId])
+  @@index([lastMessageAt])
+}
+
+// Model DirectMessage: Tin nhắn trong một cuộc trò chuyện
+model DirectMessage {
+  id      String @id @default(cuid())
+  content String @db.Text
+  fileUrl String? @db.Text
+
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  deleted Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Index trên các khóa ngoại. Rất quan trọng để lấy tin nhắn của một cuộc trò chuyện.
+  @@index([conversationId])
+  @@index([profileId])
 }

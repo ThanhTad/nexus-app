@@ -1,6 +1,8 @@
 import { verifyToken } from '@clerk/backend';
+import { InjectQueue } from '@nestjs/bullmq';
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { OnEvent } from '@nestjs/event-emitter';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -8,9 +10,22 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
+import type { Message } from '@prisma/client';
+import { Queue } from 'bullmq';
 import { Server, Socket } from 'socket.io';
+import {
+  addUserToChannel,
+  getUsersInChannel,
+  removeUserFromAllChannels,
+  removeUserFromChannel,
+} from 'src/helper/voice-channel-users';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ClerkClaims } from 'src/types/clerk';
+import type {
+  WebrtcAnswerPayload,
+  WebrtcIceCandidatePayload,
+  WebrtcOfferPayload,
+} from 'src/types/signaling';
 
 interface SocketAuth {
   token?: string;
@@ -34,11 +49,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   server!: Server;
 
   private userConnections = new Map<string, number>();
+  private voiceChannelUsers = new Map<string, Map<string, string>>();
   private readonly logger = new Logger(ChatGateway.name);
 
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
+    @InjectQueue('moderation') private moderationQueue: Queue,
   ) {}
 
   /**
@@ -91,18 +108,28 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       if (currentConnections <= 1) {
         // Xóa user khỏi Map
         this.userConnections.delete(userId);
-        // Gửi thông báo user đã offline
-        this.server.emit(
-          'updateOnlineUsers',
-          Array.from(this.userConnections.keys()),
-        );
+        // chỉ emit userId vừa offline
+        this.server.emit('user-offline', { userId });
       } else {
         // Nếu không, chỉ cần giảm số kết nối đi 1
         this.userConnections.set(userId, currentConnections - 1);
       }
+      const remaining = this.userConnections.get(userId) ?? 0;
       this.logger.log(
-        `Client disconnected: ${client.id}, UserID: ${userId}. Remaining connections: ${this.userConnections.get(userId) || 0}`,
+        `Client disconnected: ${client.id}, UserID: ${userId}. Remaining connections: ${remaining}`,
       );
+    }
+
+    // --- Xử lý voiceChannelUsers (voice disconnect) ---
+    const removed = removeUserFromAllChannels(
+      this.voiceChannelUsers,
+      client.id,
+    );
+    for (const { channelId, userId: removedUserId } of removed) {
+      client.to(channelId).emit('user-left-voice', {
+        userId: removedUserId,
+        socketId: client.id,
+      });
     }
   }
 
@@ -182,6 +209,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       this.server.to(channelId).emit(addKey, message);
       this.logger.log(`Message sent in channel ${channelId} by user ${userId}`);
+
+      // Thêm job vào hàng đợi để kiểm duyệt
+      if (message.content) {
+        await this.moderationQueue.add('checkMessage', { message });
+      }
     } catch (error) {
       this.logger.error(
         `Error handling message from ${client.id}:`,
@@ -221,5 +253,248 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       socketId: client.id,
       channelId: payload.channelId,
     });
+  }
+
+  // =======================================================
+  //      LOGIC XỬ LÝ SIGNALING CHO WEBRTC VOICE CHAT
+  // =======================================================
+
+  /**
+   * Lắng nghe khi một user tham gia voice channel.
+   * Thông báo cho những người khác trong phòng rằng có người mới vào.
+   * @param client - Socket của user.
+   * @param payload - Chứa { voiceChannelId }
+   */
+  @SubscribeMessage('join-voice-channel')
+  async handleJoinVoiceChannel(
+    client: Socket,
+    payload: { voiceChannelId: string },
+  ): Promise<void> {
+    const { voiceChannelId } = payload;
+    const userId = (client as AuthenticatedSocket).data.userId;
+
+    if (!voiceChannelId || !userId) return;
+
+    // gửi danh sách user cũ
+    client.emit('voice-channel-users', {
+      channelId: voiceChannelId,
+      users: getUsersInChannel(this.voiceChannelUsers, voiceChannelId),
+    });
+
+    addUserToChannel(this.voiceChannelUsers, voiceChannelId, client.id, userId);
+
+    // Cho user tham gia "phòng" của voice channel
+    await client.join(voiceChannelId);
+    this.logger.log(
+      `User ${userId} (${client.id}) joined voice channel: ${voiceChannelId}`,
+    );
+
+    // Thông báo cho những người khác trong phòng rằng có một user mới,
+    // để họ có thể bắt đầu quá trình kết nối P2P.
+    // Gửi kèm socket.id để client mới có thể tạo kết nối với từng người.
+    client
+      .to(voiceChannelId)
+      .emit('user-joined-voice', { userId, socketId: client.id });
+  }
+
+  /**
+   * Lắng nghe khi một user rời voice channel.
+   * @param client - Socket của user.
+   * @param payload - Chứa { voiceChannelId }
+   */
+  @SubscribeMessage('leave-voice-channel')
+  async handleLeaveVoiceChannel(
+    client: Socket,
+    payload: { voiceChannelId: string },
+  ): Promise<void> {
+    const { voiceChannelId } = payload;
+    const userId = (client as AuthenticatedSocket).data.userId;
+
+    if (!voiceChannelId || !userId) return;
+
+    removeUserFromChannel(
+      this.voiceChannelUsers,
+      payload.voiceChannelId,
+      client.id,
+    );
+
+    await client.leave(voiceChannelId);
+    this.logger.log(
+      `User ${userId} (${client.id}) left voice channel: ${voiceChannelId}`,
+    );
+
+    // Thông báo cho những người còn lại rằng user này đã rời đi
+    client
+      .to(voiceChannelId)
+      .emit('user-left-voice', { userId, socketId: client.id });
+  }
+
+  /**
+   * Chuyển tiếp "offer" từ người gửi đến một người nhận cụ thể.
+   * @param client - Socket của người gửi.
+   * @param payload - Chứa { targetSocketId, offer }
+   */
+  @SubscribeMessage('webrtc-offer')
+  handleWebrtcOffer(client: Socket, payload: WebrtcOfferPayload): void {
+    this.logger.log(
+      `Forwarding offer from ${client.id} to ${payload.targetSocketId}`,
+    );
+
+    // Gửi offer đến đúng người nhận, kèm theo socket.id của người gửi
+    // để người nhận biết phải trả lời cho ai.
+    this.server.to(payload.targetSocketId).emit('webrtc-offer', {
+      senderSocketId: client.id,
+      offer: payload.offer,
+    });
+  }
+
+  /**
+   * Chuyển tiếp "answer" từ người nhận về lại người gửi ban đầu.
+   * @param client - Socket của người nhận (đang trả lời).
+   * @param payload - Chứa { targetSocketId, answer }
+   */
+  @SubscribeMessage('webrtc-answer')
+  handleWebrtcAnswer(client: Socket, payload: WebrtcAnswerPayload): void {
+    this.logger.log(
+      `Forwarding answer from ${client.id} to ${payload.targetSocketId}`,
+    );
+
+    // Gửi answer về lại cho người đã gửi offer
+    this.server.to(payload.targetSocketId).emit('webrtc-answer', {
+      senderSocketId: client.id,
+      answer: payload.answer,
+    });
+  }
+
+  /**
+   * Chuyển tiếp "ICE candidate" giữa hai peers.
+   * @param client - Socket của người gửi candidate.
+   * @param payload - Chứa { targetSocketId, candidate }
+   */
+  @SubscribeMessage('webrtc-ice-candidate')
+  handleWebrtcIceCandidate(
+    client: Socket,
+    payload: WebrtcIceCandidatePayload,
+  ): void {
+    // Gửi candidate đến peer còn lại
+    this.server.to(payload.targetSocketId).emit('webrtc-ice-candidate', {
+      senderSocketId: client.id,
+      candidate: payload.candidate,
+    });
+  }
+
+  /**
+   * [SUBSCRIBER] Lắng nghe sự kiện khi một tin nhắn bị xóa bởi hệ thống kiểm duyệt.
+   */
+  @OnEvent('message.moderated.deleted')
+  handleMessageModerated(deletedMessage: Message): void {
+    // Sử dụng 'any' hoặc định nghĩa type chung
+    const channelId = deletedMessage.channelId;
+    const updateKey = `chat:${channelId}:messages:update`;
+
+    this.logger.log(
+      `Broadcasting moderated message update for channel: ${channelId}`,
+    );
+    this.server.to(channelId).emit(updateKey, deletedMessage);
+  }
+
+  // Client sẽ emit sự kiện này khi vào một trang DM
+  @SubscribeMessage('joinConversation')
+  async handleJoinConversation(
+    client: Socket,
+    payload: { conversationId: string },
+  ): Promise<void> {
+    const { conversationId } = payload;
+    if (!conversationId || typeof conversationId !== 'string') {
+      this.logger.warn(`Client ${client.id} sent invalid conversationId`);
+      return;
+    }
+
+    const userId = (client as AuthenticatedSocket).data.userId;
+    const profile = await this.prisma.profile.findUnique({
+      where: { userId },
+    });
+    if (!profile) {
+      this.logger.warn(`Client ${client.id} has no profile for user ${userId}`);
+      return;
+    }
+
+    const conversation = await this.prisma.conversation.findUnique({
+      where: {
+        id: conversationId,
+      },
+    });
+    if (
+      !conversation ||
+      (conversation.profileOneId !== profile.id &&
+        conversation.profileTwoId !== profile.id)
+    ) {
+      this.logger.warn(`Unauthorized join attempt by ${client.id}`);
+      return;
+    }
+
+    const roomName = `conversation:${conversationId}`;
+    await client.join(roomName);
+    this.logger.log(
+      `Client ${client.id} joined conversation room: ${roomName}`,
+    );
+  }
+
+  @SubscribeMessage('sendDirectMessage')
+  async handleSendDirectMessage(
+    client: Socket,
+    payload: { content: string; fileUrl?: string; conversationId: string },
+  ): Promise<void> {
+    const { content, fileUrl, conversationId } = payload;
+    const userId = (client as AuthenticatedSocket).data.userId;
+
+    if (!userId || !conversationId) return;
+
+    try {
+      const profile = await this.prisma.profile.findUnique({
+        where: { userId },
+      });
+      if (!profile) throw new Error('Profile not found');
+
+      // Kiểm tra quyền
+      const conversation = await this.prisma.conversation.findFirst({
+        where: {
+          id: conversationId,
+          OR: [{ profileOneId: profile.id }, { profileTwoId: profile.id }],
+        },
+      });
+      if (!conversation)
+        throw new Error('Conversation not found or unauthorized.');
+
+      // Tạo tin nhắn mới
+      const directMessage = await this.prisma.directMessage.create({
+        data: {
+          content,
+          fileUrl: fileUrl || null,
+          conversationId,
+          profileId: profile.id, // dùng profileId thay vì memberId
+        },
+        include: { profile: true },
+      });
+
+      // Update lastMessageAt
+      await this.prisma.conversation.update({
+        where: { id: conversationId },
+        data: { lastMessageAt: new Date() },
+      });
+
+      // Emit đến room
+      const roomName = `conversation:${conversationId}`;
+      this.server.to(roomName).emit('newDirectMessage', directMessage);
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        this.logger.error(`Error sending direct message: ${error.message}`);
+      } else {
+        this.logger.error(`Unexpected error: ${JSON.stringify(error)}`);
+      }
+      client.emit('messageError', {
+        message: 'Failed to send direct message.',
+      });
+    }
   }
 }
