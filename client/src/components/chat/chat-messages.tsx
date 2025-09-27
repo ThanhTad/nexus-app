@@ -1,3 +1,4 @@
+// client/src/components/chat/chat-messages.tsx
 "use client";
 
 import { useChatSocket } from "@/hooks/use-chat-socket";
@@ -10,32 +11,69 @@ import { useApiClient } from "@/hooks/use-api-client";
 import { FIVE_MINUTES_IN_MS } from "@/lib/constants";
 import { ChatItem } from "./chat-item";
 import { ChatWelcome } from "./chat-welcome";
+import { useSocket } from "@/components/providers/socket-provider";
 
 interface ChatMessagesProps {
   chatId: string;
   channelName: string;
+  type: "channel" | "conversation";
 }
 
-export const ChatMessages = ({ chatId, channelName }: ChatMessagesProps) => {
+export const ChatMessages = ({
+  chatId,
+  channelName,
+  type,
+}: ChatMessagesProps) => {
+  const { socket } = useSocket();
   const apiClient = useApiClient();
   const queryKey = ["chat", chatId];
-  const addKey = `chat:${chatId}:messages`;
-  const updateKey = `chat:${chatId}:messages:update`;
+
+  // Xác định các key cho socket dựa trên type
+  let addKey: string;
+  let updateKey: string;
+
+  if (type === "channel") {
+    addKey = `chat:${chatId}:messages`;
+    updateKey = `chat:${chatId}:messages:update`;
+  } else {
+    // Dựa trên backend, sự kiện là 'newDirectMessage'
+    addKey = `newDirectMessage`;
+    // Giả định không có sự kiện update cho DM, dùng key giả
+    updateKey = `directMessage:update:${chatId}`;
+  }
+
+  // Hook này sẽ lắng nghe các key đã xác định
+  useChatSocket({ addKey, updateKey, queryKey });
+
+  // Thêm logic để join room cho conversation
+  useEffect(() => {
+    if (!socket) return;
+
+    if (type === "conversation") {
+      socket.emit("joinConversation", { conversationId: chatId });
+
+      return () => {
+        // Optional: emit sự kiện leave nếu backend có
+      };
+    }
+  }, [socket, chatId, type]);
 
   const { ref: loadMoreRef, inView } = useInView();
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-
   const [isUserAtBottom, setIsUserAtBottom] = useState(true);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
-
-  useChatSocket({ addKey, updateKey, queryKey });
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, status } =
     useInfiniteQuery({
       queryKey,
       queryFn: async ({ pageParam = undefined }) => {
-        const res = await apiClient.get(`/api/channels/${chatId}/messages`, {
+        // URL động
+        const url =
+          type === "channel"
+            ? `/api/channels/${chatId}/messages`
+            : `/api/conversations/${chatId}/messages`;
+        const res = await apiClient.get(url, {
           params: { cursor: pageParam },
         });
         return res.data;
@@ -51,21 +89,19 @@ export const ChatMessages = ({ chatId, channelName }: ChatMessagesProps) => {
     }
   }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  // Theo dõi vị trí scroll để biết user có đang ở cuối hay không
+  // Theo dõi vị trí scroll
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-
     const handleScroll = () => {
-      const threshold = 50; // Giảm threshold để responsive hơn
+      const threshold = 50;
       const atBottom =
         container.scrollHeight - container.scrollTop - container.clientHeight <
         threshold;
       setIsUserAtBottom(atBottom);
     };
-
     container.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll(); // check lần đầu
+    handleScroll();
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -74,7 +110,6 @@ export const ChatMessages = ({ chatId, channelName }: ChatMessagesProps) => {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-
     if (isFetchingNextPage) {
       prevScrollHeightRef.current = container.scrollHeight;
     } else if (prevScrollHeightRef.current > 0) {
@@ -90,35 +125,30 @@ export const ChatMessages = ({ chatId, channelName }: ChatMessagesProps) => {
   const latestPageLength = data?.pages?.[0]?.items?.length;
   useEffect(() => {
     if (!data?.pages?.[0]?.items) return;
-
     const container = containerRef.current;
     if (!container) return;
-
-    // Lần load đầu tiên - luôn scroll xuống bottom
     if (isInitialLoad) {
       setIsInitialLoad(false);
-      setTimeout(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "instant" });
-      }, 0);
+      setTimeout(
+        () => bottomRef.current?.scrollIntoView({ behavior: "instant" }),
+        0
+      );
       return;
     }
-
-    // Có tin nhắn mới và user đang ở cuối
     if (isUserAtBottom) {
-      setTimeout(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-      }, 0);
+      setTimeout(
+        () => bottomRef.current?.scrollIntoView({ behavior: "smooth" }),
+        0
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestPageLength, isUserAtBottom, isInitialLoad]);
 
-  // Flatten tất cả messages theo thứ tự thời gian (cũ nhất đến mới nhất)
   const allMessages =
     data?.pages
       .slice()
-      .reverse() // Reverse pages để có thứ tự đúng
-      .flatMap((page) => page.items.slice().reverse()) ?? // Reverse items trong mỗi page
-    [];
+      .reverse()
+      .flatMap((page) => page.items.slice().reverse()) ?? [];
 
   if (status === "pending") {
     return (
@@ -143,7 +173,6 @@ export const ChatMessages = ({ chatId, channelName }: ChatMessagesProps) => {
       ref={containerRef}
       className="flex-1 flex flex-col py-4 overflow-y-auto"
     >
-      {/* Trigger load cũ hoặc welcome */}
       {hasNextPage && (
         <div ref={loadMoreRef} className="flex justify-center">
           {isFetchingNextPage ? (
@@ -159,21 +188,18 @@ export const ChatMessages = ({ chatId, channelName }: ChatMessagesProps) => {
         </div>
       )}
 
-      {!hasNextPage && <ChatWelcome type="channel" name={channelName} />}
+      {!hasNextPage && <ChatWelcome type={type} name={channelName} />}
 
-      {/* Hiển thị tin nhắn theo thứ tự thời gian bình thường */}
       <div className="flex flex-col">
         {allMessages.map(
           (message: MessageWithMemberWithProfile, index: number) => {
             const previousMessage = index > 0 ? allMessages[index - 1] : null;
-
             const isFirstInGroup =
               !previousMessage ||
               previousMessage.member.id !== message.member.id ||
               new Date(message.createdAt).getTime() -
                 new Date(previousMessage.createdAt).getTime() >
                 FIVE_MINUTES_IN_MS;
-
             return (
               <ChatItem
                 key={message.id}
