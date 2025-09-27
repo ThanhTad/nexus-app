@@ -102,6 +102,45 @@ export interface Message {
   updatedAt: Date;
 }
 
+export interface Conversation {
+  id: string;
+
+  profileOneId: string;
+  profileOne: Profile;
+
+  profileTwoId: string;
+  profileTwo: Profile;
+
+  directMessages: DirectMessage[];
+
+  lastMessageAt: string; // ISO date string
+
+  // FE tiện dùng thêm trường này (ai là đối phương trong DM)
+  otherProfile?: Profile;
+}
+
+export interface DirectMessage {
+  id: string;
+  content: string;
+  fileUrl?: string | null;
+
+  profileId: string;
+  profile: Profile;
+
+  conversationId: string;
+
+  deleted: boolean;
+  createdAt: string; // ISO date string
+  updatedAt: string; // ISO date string
+}
+
+export type ConversationWithProfiles = Conversation & {
+  profileOne: Profile;
+  profileTwo: Profile;
+  directMessages: DirectMessage[]; // Tin nhắn cuối cùng
+  otherProfile: Profile; // Trường ảo đã thêm ở backend
+};
+
 // -----------------------------------------------------------------
 // COMBINED / NESTED TYPES
 // -----------------------------------------------------------------
@@ -230,4 +269,48 @@ export type NextApiResponseServerIo = NextApiResponse & {
 export interface PaginatedMessagesResponse {
   items: MessageWithMemberWithProfile[];
   nextCursor: string | null;
+}
+
+// types/signaling
+export interface JoinVoiceChannelPayload {
+  voiceChannelId: string;
+}
+
+export interface UserJoinedPayload {
+  socketId: string;
+  userId: string;
+}
+
+export interface UserLeftPayload {
+  socketId: string;
+}
+
+export interface WebrtcOfferPayload {
+  targetSocketId: string;
+  offer: RTCSessionDescriptionInit;
+}
+
+export interface WebrtcAnswerPayload {
+  targetSocketId: string;
+  answer: RTCSessionDescriptionInit;
+}
+
+export interface WebrtcIceCandidatePayload {
+  targetSocketId: string;
+  candidate: RTCIceCandidateInit;
+}
+
+export interface IncomingOfferEvent {
+  senderSocketId: string;
+  offer: RTCSessionDescriptionInit;
+}
+
+export interface IncomingAnswerEvent {
+  senderSocketId: string;
+  answer: RTCSessionDescriptionInit;
+}
+
+export interface IncomingIceCandidateEvent {
+  senderSocketId: string;
+  candidate: RTCIceCandidateInit;
 }
