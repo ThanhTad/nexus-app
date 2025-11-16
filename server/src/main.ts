@@ -3,6 +3,9 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import * as bodyParser from 'body-parser';
+import { RedisIoAdapter } from './adapters/redis-io.adapter';
+import { RedisClientType } from 'redis';
+import { REDIS_PUB_CLIENT, REDIS_SUB_CLIENT } from './redis/redis.constants';
 
 async function bootstrap() {
   // Tạo một logger riêng cho quá trình bootstrap
@@ -12,6 +15,20 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
   });
+
+  // --- BẮT ĐẦU CẤU HÌNH REDIS ADAPTER ---
+  // 1. Lấy các Redis client đã được RedisModule khởi tạo
+  const pubClient = app.get<RedisClientType>(REDIS_PUB_CLIENT);
+  const subClient = app.get<RedisClientType>(REDIS_SUB_CLIENT);
+
+  // 2. Tạo instance của RedisIoAdapter
+  const redisIoAdapter = new RedisIoAdapter(app);
+
+  // 3. Truyền các client vào adapter để nó tạo adapter của Socket.IO
+  redisIoAdapter.createAdapter(pubClient, subClient);
+
+  // 4. Sử dụng adapter đã được cấu hình
+  app.useWebSocketAdapter(redisIoAdapter);
 
   // Kích hoạt CORS nếu cần (rất có thể bạn sẽ cần)
   app.enableCors({
@@ -34,6 +51,7 @@ async function bootstrap() {
   // Lấy port từ biến môi trường, mặc định là 3000
   const port = process.env.PORT || 3000;
 
+  app.enableShutdownHooks();
   await app.listen(port);
 
   logger.log(`🚀 Application is running on: http://localhost:${port}`);
