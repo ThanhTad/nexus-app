@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MemberRole } from '@prisma/client';
+import { MemberRole, Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -17,23 +17,16 @@ export class MembersService {
    */
   async findMyMemberProfile(serverId: string, userId: string) {
     // 1. Tìm profile của người dùng dựa trên userId từ Clerk.
-    const profile = await this.prisma.profile.findUnique({
-      where: { userId },
-    });
-
-    if (!profile) {
-      throw new NotFoundException('Current user profile not found.');
-    }
-
-    // 2. Dựa vào profileId và serverId, tìm bản ghi Member tương ứng.
-    // Chúng ta include cả thông tin profile để frontend có thể sử dụng.
     const member = await this.prisma.member.findFirst({
       where: {
         serverId: serverId,
-        profileId: profile.id,
+        // Tìm member có profile mà userId của profile đó khớp với userId được cung cấp
+        profile: {
+          userId: userId,
+        },
       },
       include: {
-        profile: true, // Trả về cả thông tin profile của thành viên này
+        profile: true,
       },
     });
 
@@ -59,57 +52,51 @@ export class MembersService {
     newRole: MemberRole,
     initiatorProfileId: string,
   ) {
-    const server = await this.prisma.server.findUnique({
-      where: {
-        id: serverId,
-        members: {
-          some: {
-            profileId: initiatorProfileId,
-            role: MemberRole.ADMIN,
+    try {
+      const updatedServer = await this.prisma.server.update({
+        where: {
+          id: serverId,
+          members: {
+            some: {
+              profileId: initiatorProfileId,
+              role: MemberRole.ADMIN,
+            },
           },
         },
-      },
-      include: {
-        members: true,
-      },
-    });
+        data: {
+          members: {
+            update: {
+              where: {
+                id: memberId,
+                profileId: {
+                  not: initiatorProfileId,
+                },
+              },
+              data: {
+                role: newRole,
+              },
+            },
+          },
+        },
+        include: {
+          members: {
+            include: { profile: true },
+            orderBy: { role: 'asc' },
+          },
+        },
+      });
 
-    if (!server)
-      throw new ForbiddenException('Access denied or Server not found.');
-
-    const targetMember = server.members.find((m) => m.id === memberId);
-    if (server.profileId === targetMember?.profileId) {
-      throw new ForbiddenException(
-        'Cannot change the role of the server owner.',
-      );
+      return updatedServer;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') {
+          throw new NotFoundException(
+            'Server not found, or you do not have permission to change this member’s role.',
+          );
+        }
+      }
+      throw new ForbiddenException('You cannot change this member’s role.');
     }
-
-    const updateServer = await this.prisma.server.update({
-      where: {
-        id: serverId,
-      },
-      data: {
-        members: {
-          update: {
-            where: {
-              id: memberId,
-            },
-            data: {
-              role: newRole,
-            },
-          },
-        },
-      },
-      include: {
-        members: {
-          include: {
-            profile: true,
-          },
-        },
-      },
-    });
-
-    return updateServer;
   }
 
   /**
@@ -123,48 +110,45 @@ export class MembersService {
     memberId: string,
     initiatorProfileId: string,
   ) {
-    const server = await this.prisma.server.findUnique({
-      where: {
-        id: serverId,
-        members: {
-          some: {
-            profileId: initiatorProfileId,
-            role: MemberRole.ADMIN,
+    try {
+      const updatedServer = await this.prisma.server.update({
+        where: {
+          id: serverId,
+          members: {
+            some: {
+              profileId: initiatorProfileId,
+              role: MemberRole.ADMIN,
+            },
           },
         },
-      },
-      include: {
-        members: true,
-      },
-    });
-    if (!server) {
-      throw new ForbiddenException('Access Denied or Server not found.');
-    }
+        data: {
+          members: {
+            delete: {
+              id: memberId,
+              profileId: {
+                not: initiatorProfileId,
+              },
+            },
+          },
+        },
+        include: {
+          members: {
+            include: { profile: true },
+            orderBy: { role: 'asc' },
+          },
+        },
+      });
 
-    const targetMember = server.members.find((m) => m.id === memberId);
-    if (server.profileId === targetMember?.profileId) {
-      throw new ForbiddenException('Cannot kick the server owner.');
+      return updatedServer;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') {
+          throw new NotFoundException(
+            'Server not found, or you do not have permission to remove this member.',
+          );
+        }
+      }
+      throw new ForbiddenException('You cannot remove this member.');
     }
-
-    const updateServer = await this.prisma.server.update({
-      where: {
-        id: serverId,
-      },
-      data: {
-        members: {
-          delete: {
-            id: memberId,
-          },
-        },
-      },
-      include: {
-        members: {
-          include: {
-            profile: true,
-          },
-        },
-      },
-    });
-    return updateServer;
   }
 }

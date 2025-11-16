@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -16,17 +17,31 @@ export class ConversationsService {
       );
     }
 
-    const profileOneServers = await this.prisma.server.findMany({
-      where: { members: { some: { profileId: profileOneId } } },
-      select: { id: true },
+    // A single query to find if a common server exists
+    const commonServer = await this.prisma.server.findFirst({
+      where: {
+        // Use AND to ensure both conditions are met in the same server record
+        AND: [
+          {
+            members: {
+              some: { profileId: profileOneId },
+            },
+          },
+          {
+            members: {
+              some: { profileId: profileTwoId },
+            },
+          },
+        ],
+      },
+      // We only need to know if it exists, so we select a minimal field
+      // This is slightly more efficient as it reduces data transfer
+      select: {
+        id: true,
+      },
     });
-    const serverIds = profileOneServers.map((s) => s.id);
 
-    const commonServerMember = await this.prisma.member.findFirst({
-      where: { profileId: profileTwoId, serverId: { in: serverIds } },
-    });
-
-    if (!commonServerMember) {
+    if (!commonServer) {
       throw new ForbiddenException(
         'You can only start conversations with people you share a server with.',
       );
@@ -45,14 +60,27 @@ export class ConversationsService {
 
   async createConversation(profileOneId: string, profileTwoId: string) {
     const [p1Id, p2Id] = [profileOneId, profileTwoId].sort();
-    return this.prisma.conversation.create({
-      data: {
-        profileOneId: p1Id,
-        profileTwoId: p2Id,
-        lastMessageAt: new Date(),
-      },
-      include: { profileOne: true, profileTwo: true },
-    });
+    try {
+      return await this.prisma.conversation.create({
+        data: {
+          profileOneId: p1Id,
+          profileTwoId: p2Id,
+          lastMessageAt: new Date(),
+        },
+        include: { profileOne: true, profileTwo: true },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        // Lỗi xảy ra do race condition, cuộc trò chuyện đã được tạo.
+        // Query lại để trả về kết quả đúng.
+        return this.findConversation(p1Id, p2Id);
+      }
+      // Ném lại các lỗi khác
+      throw error;
+    }
   }
 
   async getOrCreate(profileOneId: string, profileTwoId: string) {
@@ -77,12 +105,7 @@ export class ConversationsService {
       orderBy: { lastMessageAt: 'desc' },
     });
 
-    return conversations.map((conversation) => {
-      const otherProfile =
-        conversation.profileOneId === profileId
-          ? conversation.profileTwo
-          : conversation.profileOne;
-      return { ...conversation, otherProfile };
-    });
+    // Return the data directly without the .map()
+    return conversations;
   }
 }

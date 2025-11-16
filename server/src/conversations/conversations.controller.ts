@@ -4,6 +4,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import type { Profile } from '@prisma/client';
 import { GetProfile } from 'src/auth/decorators/get-user.decorator';
 import { AuthGuard } from 'src/auth/guards/auth.guard';
+import { ProfilePipe } from 'src/auth/pipes/profile.pipe';
 
 @Controller('conversations')
 @UseGuards(AuthGuard)
@@ -21,13 +22,13 @@ export class ConversationsController {
   @Post()
   async findOrCreate(
     @Body('profileId') profileTwoId: string,
-    @GetProfile() profileOne: Profile,
+    @GetProfile(ProfilePipe) profileOne: Profile,
   ) {
     return this.conversationsService.getOrCreate(profileOne.id, profileTwoId);
   }
 
   @Get()
-  findAll(@GetProfile() profile: Profile) {
+  findAll(@GetProfile(ProfilePipe) profile: Profile) {
     return this.conversationsService.findAllForProfile(profile.id);
   }
 }

@@ -22,7 +22,6 @@ export class UsersController {
 
   @Get(':clerkId')
   async findOne(@Param('clerkId') clerkId: string) {
-    // Lấy clerkId từ URL và tìm profile
     return this.usersService.findOneByClerkId(clerkId);
   }
 }

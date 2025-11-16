@@ -11,6 +11,7 @@ import { MembersService } from './members.service';
 import { AuthGuard } from 'src/auth/guards/auth.guard';
 import { GetProfile, GetUserId } from 'src/auth/decorators/get-user.decorator';
 import * as client from '@prisma/client';
+import { ProfilePipe } from 'src/auth/pipes/profile.pipe';
 
 @Controller('servers/:serverId/members')
 @UseGuards(AuthGuard)
@@ -35,7 +36,7 @@ export class MembersController {
     @Param('serverId') serverId: string,
     @Param('memberId') memberId: string,
     @Query('role') role: client.MemberRole,
-    @GetProfile() profile: client.Profile,
+    @GetProfile(ProfilePipe) profile: client.Profile,
   ) {
     return this.membersService.changeRole(serverId, memberId, role, profile.id);
   }
@@ -44,7 +45,7 @@ export class MembersController {
   kickMember(
     @Param('serverId') serverId: string,
     @Param('memberId') memberId: string,
-    @GetProfile() profile: client.Profile,
+    @GetProfile(ProfilePipe) profile: client.Profile,
   ) {
     return this.membersService.kickMember(serverId, memberId, profile.id);
   }

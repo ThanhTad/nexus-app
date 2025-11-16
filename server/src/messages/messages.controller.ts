@@ -12,7 +12,8 @@ import { MessagesService } from './messages.service';
 import { AuthGuard } from 'src/auth/guards/auth.guard';
 import { ChannelMemberGuard } from 'src/auth/guards/channel-member.guard';
 import { GetProfile } from 'src/auth/decorators/get-user.decorator';
-import type { Profile } from '@prisma/client';
+import type { Message, Profile } from '@prisma/client';
+import { ProfilePipe } from 'src/auth/pipes/profile.pipe';
 
 @Controller('channels/:channelId/messages')
 @UseGuards(AuthGuard, ChannelMemberGuard)
@@ -25,16 +26,16 @@ export class MessagesController {
    * GET /api/channels/:channelId/messages?cursor=<messageId>
    */
   @Get()
-  findMessages(
+  async findMessages(
     @Param('channelId') channelId: string,
+    @GetProfile(ProfilePipe) profile: Profile,
     @Query('cursor') cursor?: string,
-  ) {
-    // Số lượng tin nhắn cần lấy mỗi lần, có thể lấy từ query param nếu muốn
-    const batchSize = 15;
-
+    @Query('limit') limit = 15,
+  ): Promise<{ items: Message[]; nextCursor: string | null }> {
     return this.messagesService.findMessageWithCursor(
       channelId,
-      batchSize,
+      profile,
+      Math.min(limit, 100),
       cursor,
     );
   }
@@ -43,31 +44,16 @@ export class MessagesController {
   updateMessage(
     @Param('messageId') messageId: string,
     @Body('content') content: string,
-    @Query('serverId') serverId: string,
-    @Query('channelId') channelId: string,
-    @GetProfile() profile: Profile,
+    @GetProfile(ProfilePipe) profile: Profile,
   ) {
-    return this.messagesService.updateMessage(
-      messageId,
-      content,
-      profile,
-      serverId,
-      channelId,
-    );
+    return this.messagesService.updateMessage(messageId, content, profile);
   }
 
   @Delete(':messageId')
   deleteMessage(
     @Param('messageId') messageId: string,
-    @Query('serverId') serverId: string,
-    @Query('channelId') channelId: string,
-    @GetProfile() profile: Profile,
+    @GetProfile(ProfilePipe) profile: Profile,
   ) {
-    return this.messagesService.deleteMessage(
-      messageId,
-      profile,
-      serverId,
-      channelId,
-    );
+    return this.messagesService.deleteMessage(messageId, profile);
   }
 }

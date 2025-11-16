@@ -49,8 +49,11 @@ export class ServersController {
   @Patch(':serverId/invite-code')
   @UseGuards(ServerMemberGuard, RoleGuard)
   @Roles(MemberRole.ADMIN, MemberRole.MODERATOR)
-  updateInviteCode(@Param('serverId') serverId: string) {
-    return this.serversService.updateInviteCode(serverId);
+  updateInviteCode(
+    @Param('serverId') serverId: string,
+    @GetUserId() userId: string,
+  ) {
+    return this.serversService.updateInviteCode(serverId, userId);
   }
 
   /**
@@ -71,7 +74,7 @@ export class ServersController {
    */
   @Get(':serverId')
   @UseGuards(ServerMemberGuard)
-  findOne(@Param('serverId') serverId: string) {
-    return this.serversService.findOne(serverId);
+  findOne(@Param('serverId') serverId: string, @GetUserId() userId: string) {
+    return this.serversService.findOne(serverId, userId);
   }
 }

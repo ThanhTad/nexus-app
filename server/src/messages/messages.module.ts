@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { MessagesService } from './messages.service';
 import { MessagesController } from './messages.controller';
 import { ChannelMemberGuard } from 'src/auth/guards/channel-member.guard';
-import { ChatModule } from 'src/chat/chat.module';
+import { GateWaysModule } from 'src/gateways/gateways.module';
 
 @Module({
-  imports: [ChatModule],
+  imports: [GateWaysModule],
   controllers: [MessagesController],
   providers: [MessagesService, ChannelMemberGuard],
 })

@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  UseGuards,
+  Patch,
+  Delete,
+} from '@nestjs/common';
 import { ChannelsService } from './channels.service';
 import { CreateChannelDto } from './dto/create-channel.dto';
 import { AuthGuard } from 'src/auth/guards/auth.guard';
@@ -8,6 +17,7 @@ import { Roles } from 'src/auth/decorators/roles.decorator';
 import { MemberRole } from '@prisma/client';
 import type { Member } from '@prisma/client';
 import { GetMember } from 'src/auth/decorators/get-member.decorator';
+import { UpdateChannelDto } from './dto/update-channel.dto';
 
 @Controller('servers/:serverId/channels')
 @UseGuards(AuthGuard, ServerMemberGuard)
@@ -51,5 +61,43 @@ export class ChannelsController {
     @Param('channelId') channelId: string,
   ) {
     return this.channelsService.findOne(channelId, serverId);
+  }
+
+  /**
+   * Endpoint: Cập nhật thông tin channel
+   * PATCH /api/servers/:serverId/channels/:channelId
+   * Yêu cầu: Phải là ADMIN hoặc MODERATOR
+   */
+  @Patch(':channelId')
+  @UseGuards(RoleGuard)
+  @Roles(MemberRole.ADMIN, MemberRole.MODERATOR)
+  update(
+    @Param('serverId') serverId: string,
+    @Param('channelId') channelId: string,
+    @Body() updateChannelDto: UpdateChannelDto,
+    @GetMember() member: Member,
+  ) {
+    return this.channelsService.update(
+      serverId,
+      channelId,
+      updateChannelDto,
+      member,
+    );
+  }
+
+  /**
+   * Endpoint: Xóa channel
+   * DELETE /api/servers/:serverId/channels/:channelId
+   * Yêu cầu: Phải là ADMIN hoặc MODERATOR
+   */
+  @Delete(':channelId')
+  @UseGuards(RoleGuard)
+  @Roles(MemberRole.ADMIN, MemberRole.MODERATOR)
+  delete(
+    @Param('serverId') serverId: string,
+    @Param('channelId') channelId: string,
+    @GetMember() member: Member,
+  ) {
+    return this.channelsService.delete(serverId, channelId, member);
   }
 }

@@ -6,7 +6,7 @@ import {
 import { CreateServerDto } from './dto/create-server.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { v4 as uuidv4 } from 'uuid';
-import { MemberRole } from '@prisma/client';
+import { MemberRole, Prisma } from '@prisma/client';
 
 @Injectable()
 export class ServersService {
@@ -77,17 +77,37 @@ export class ServersService {
    * @param serverId - ID của server
    * @param userId - ID của người dùng yêu cầu
    */
-  async updateInviteCode(serverId: string) {
-    const server = await this.prisma.server.update({
-      where: { id: serverId },
-      data: { inviteCode: uuidv4() },
-    });
+  async updateInviteCode(serverId: string, userId: string) {
+    const profile = await this.getProfileOrThrow(userId);
+    try {
+      const server = await this.prisma.server.update({
+        where: {
+          id: serverId,
+          members: {
+            some: {
+              profileId: profile.id,
+              role: {
+                in: [MemberRole.ADMIN, MemberRole.MODERATOR],
+              },
+            },
+          },
+        },
+        data: {
+          inviteCode: uuidv4(),
+        },
+      });
 
-    if (!server) {
-      throw new NotFoundException('Server not found');
+      return server;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') {
+          throw new NotFoundException(
+            'Server not found or you do not have permission to update it.',
+          );
+        }
+      }
+      throw error;
     }
-
-    return server;
   }
 
   /**
@@ -98,32 +118,27 @@ export class ServersService {
   async joinServerByInvite(inviteCode: string, userId: string) {
     const profile = await this.getProfileOrThrow(userId);
 
-    const server = await this.prisma.server.findFirst({
+    const server = await this.prisma.server.findUnique({
       where: {
         inviteCode: inviteCode,
-
-        NOT: {
-          members: {
-            some: {
-              profileId: profile.id,
-            },
+      },
+      include: {
+        members: {
+          where: {
+            profileId: profile.id,
           },
         },
       },
     });
 
     if (!server) {
-      const existingServer = await this.prisma.server.findFirst({
-        where: {
-          inviteCode: inviteCode,
-          members: { some: { profileId: profile.id } },
-        },
-      });
-      if (existingServer) return existingServer;
-
       throw new NotFoundException(
         'Server not found or you are already a member',
       );
+    }
+
+    if (server.members.length > 0) {
+      return server;
     }
 
     const updateServer = await this.prisma.server.update({
@@ -148,10 +163,17 @@ export class ServersService {
    * @param serverId - ID của server
    * @param userId - ID của người dùng yêu cầu (để kiểm tra quyền)
    */
-  async findOne(serverId: string) {
+  async findOne(serverId: string, userId: string) {
+    const profile = await this.getProfileOrThrow(userId);
+
     const server = await this.prisma.server.findUnique({
       where: {
         id: serverId,
+        members: {
+          some: {
+            profileId: profile.id,
+          },
+        },
       },
       include: {
         channels: {

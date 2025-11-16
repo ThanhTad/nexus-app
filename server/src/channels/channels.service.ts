@@ -1,7 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateChannelDto } from './dto/create-channel.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { Member } from '@prisma/client';
+import { UpdateChannelDto } from './dto/update-channel.dto';
 
 @Injectable()
 export class ChannelsService {
@@ -20,21 +25,16 @@ export class ChannelsService {
   ) {
     const { name, type } = createChannelDto;
 
-    const server = await this.prisma.server.update({
-      where: {
-        id: serverId,
-      },
+    const channel = await this.prisma.channel.create({
       data: {
-        channels: {
-          create: {
-            profileId: member.profileId,
-            name,
-            type,
-          },
-        },
+        serverId,
+        profileId: member.profileId,
+        name,
+        type,
       },
     });
-    return server;
+
+    return channel;
   }
 
   /**
@@ -50,10 +50,6 @@ export class ChannelsService {
         createdAt: 'asc',
       },
     });
-
-    if (!channels) {
-      throw new NotFoundException('No channels found for this server.');
-    }
 
     return channels;
   }
@@ -80,6 +76,65 @@ export class ChannelsService {
     return channel;
   }
 
-  // Chúng ta sẽ bỏ các hàm findOne, update, remove mặc định vì chúng cần logic phức tạp hơn
-  // (ví dụ: update/delete channel trong một server cụ thể)
+  /**
+   * Phương thức mới: Cập nhật channel cụ thể trong server
+   * @param serverId
+   * @param channelId
+   * @param updateChannelDto
+   * @param member
+   */
+  async update(
+    serverId: string,
+    channelId: string,
+    updateChannelDto: UpdateChannelDto,
+    member: Member,
+  ) {
+    if (updateChannelDto.name === 'general') {
+      throw new ForbiddenException('Cannot rename the "general" channel. ');
+    }
+
+    return await this.prisma.server.update({
+      where: {
+        id: serverId,
+        members: { some: { id: member.id } },
+      },
+      data: {
+        channels: {
+          update: {
+            where: {
+              id: channelId,
+              NOT: { name: 'general' },
+            },
+            data: {
+              name: updateChannelDto.name,
+              type: updateChannelDto.type,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   *Phương thức xóa một channel cụ thể trong một server
+   * @param serverId
+   * @param channelId
+   * @param member
+   */
+  async delete(serverId: string, channelId: string, member: Member) {
+    return await this.prisma.server.update({
+      where: {
+        id: serverId,
+        members: { some: { id: member.id } },
+      },
+      data: {
+        channels: {
+          delete: {
+            id: channelId,
+            NOT: { name: 'general' },
+          },
+        },
+      },
+    });
+  }
 }
