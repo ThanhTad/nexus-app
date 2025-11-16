@@ -6,7 +6,7 @@ import { ModerationProcessor } from './moderation.processor';
 @Module({
   imports: [
     BullModule.registerQueue({
-      name: 'moderation', // Đăng ký để có thể tạo processor
+      name: 'moderation',
     }),
   ],
   providers: [ModerationService, ModerationProcessor],
