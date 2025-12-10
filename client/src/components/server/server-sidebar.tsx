@@ -25,12 +25,10 @@ interface ServerSidebarProps {
 export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
   const { member: currentMember } = useCurrentMember();
 
-  // Nếu không có member, có thể hiển thị trạng thái loading hoặc null
   if (!currentMember) {
     return <ServerSidebarSkeleton />;
   }
 
-  // Phân loại kênh
   const textChannels = server.channels.filter(
     (channel: Channel) => channel.type === ChannelType.TEXT
   );
@@ -41,7 +39,6 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
     (channel: Channel) => channel.type === ChannelType.VIDEO
   );
 
-  // Xác định vai trò của người dùng hiện tại trong server
   const role = server.members.find(
     (member: MemberWithProfile) => member.profileId === currentMember.profileId
   )?.role;
@@ -61,6 +58,7 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
               channelType={ChannelType.TEXT}
               role={role}
               label="Text Channels"
+              server={server}
             />
             <div className="space-y-[2px]">
               {textChannels.map((channel: Channel) => (
@@ -83,6 +81,7 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
               channelType={ChannelType.AUDIO}
               role={role}
               label="Voice Channels"
+              server={server}
             />
             <div className="space-y-[2px]">
               {audioChannels.map((channel: Channel) => (
@@ -105,6 +104,7 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
               channelType={ChannelType.VIDEO}
               role={role}
               label="Video Channels"
+              server={server}
             />
             <div className="space-y-[2px]">
               {videoChannels.map((channel: Channel) => (

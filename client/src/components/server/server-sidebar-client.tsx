@@ -168,7 +168,7 @@ export const ServerProfileSection = ({
               appearance={{
                 elements: { avatarBox: "h-8 w-8" },
               }}
-              userProfileUrl="/user-profile"
+              userProfileUrl="/profile"
               userProfileMode="navigation"
             />
             <div className="flex flex-col">

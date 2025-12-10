@@ -30,6 +30,7 @@ import { useState } from "react";
 import { useApiClient } from "@/hooks/use-api-client";
 import { changeMemberRole, kickMember } from "@/lib/api/client/servers";
 import { canManageMember } from "@/lib/permissions";
+import { toast } from "sonner";
 
 interface ServerMemberProps {
   member: Member & { profile: Profile };
@@ -48,7 +49,7 @@ export const ServerMember = ({ member, server }: ServerMemberProps) => {
   const params = useParams();
   const router = useRouter();
   const apiClient = useApiClient();
-  const { member: currentMember } = useCurrentMember(); // Lấy thông tin người dùng hiện tại
+  const { member: currentMember } = useCurrentMember();
 
   const [loadingId, setLoadingId] = useState("");
   const [optimisticRole, setOptimisticRole] = useState(member.role);
@@ -57,38 +58,37 @@ export const ServerMember = ({ member, server }: ServerMemberProps) => {
 
   const icon = roleIconMap[optimisticRole];
 
-  // Logic điều hướng khi click vào thành viên
   const onClick = () => {
-    // Không cho click vào chính mình
     if (member.profileId === currentMember.profileId) {
       return;
     }
     router.push(`/servers/${params?.serverId}/conversations/${member.id}`);
   };
 
-  // Logic thay đổi vai trò
   const onRoleChange = async (role: MemberRole) => {
     setLoadingId(member.id);
-    setOptimisticRole(role); // optimistic update
+    setOptimisticRole(role);
     try {
       await changeMemberRole(apiClient, server.id, member.id, role);
+      toast.success(`${member.profile.name}'s role has been updated.`);
     } catch (error) {
       console.error(error);
-      setOptimisticRole(member.role); // rollback nếu lỗi
+      setOptimisticRole(member.role);
+      toast.error("Failed to update member role.");
     } finally {
       setLoadingId("");
     }
   };
 
-  // Logic kick thành viên
   const onKick = async () => {
     setLoadingId(member.id);
     try {
       await kickMember(apiClient, server.id, member.id);
-      // optimistic: xóa member khỏi UI mà không cần refresh
+      toast.success(`${member.profile.name} has been kicked from the server.`);
       router.refresh();
     } catch (error) {
       console.error(error);
+      toast.error("Failed to kick member.");
     } finally {
       setLoadingId("");
     }

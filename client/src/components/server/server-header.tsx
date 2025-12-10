@@ -32,7 +32,6 @@ export const ServerHeader = ({ server, role }: ServerHeaderProps) => {
   const isAdmin = role === MemberRole.ADMIN;
   const isModerator = isAdmin || role === MemberRole.MODERATOR;
 
-  // class chung cho menu item
   const baseItem =
     "px-3 py-2 text-sm cursor-pointer flex items-center hover:bg-zinc-100 dark:hover:bg-zinc-700/50 transition-colors";
   const baseIcon = "h-4 w-4 ml-auto text-zinc-500 dark:text-zinc-400";
