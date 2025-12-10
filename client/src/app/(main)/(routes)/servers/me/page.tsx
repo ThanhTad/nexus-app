@@ -9,32 +9,26 @@ import { useModalStore } from "@/hooks/use-modal-store";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Server } from "@/types";
 import { useApiClient } from "@/hooks/use-api-client";
+import { QUERY_KEYS } from "@/lib/constants";
 
 const MePage = () => {
   const { onOpen } = useModalStore();
   const { user, isLoaded } = useUser();
   const apiClient = useApiClient();
 
-  // 1. Thống nhất Query Key với NavigationServerList để tận dụng cache
-  const queryKey = ["servers"];
-
   const fetchMyServers = async (): Promise<Server[]> => {
     const { data } = await apiClient.get<Server[]>("/api/servers");
     return data;
   };
 
-  // 2. Fetch danh sách server. Dữ liệu này chủ yếu để quyết định có hiển thị nút "Create Server" hay không.
-  // React Query sẽ tự động lấy từ cache nếu NavigationServerList đã fetch rồi.
   const { data: servers, isLoading: isLoadingServers } = useQuery({
-    queryKey: queryKey,
+    queryKey: QUERY_KEYS.servers,
     queryFn: fetchMyServers,
-    enabled: isLoaded, // Chỉ chạy khi thông tin user đã sẵn sàng
+    enabled: isLoaded,
   });
 
-  // 3. isLoading sẽ là true nếu user chưa load XONG HOẶC server chưa load XONG.
   const isLoading = !isLoaded || isLoadingServers;
 
-  // Hiển thị skeleton loader trong khi chờ dữ liệu
   if (isLoading) {
     return (
       <div className="h-full flex flex-col items-center justify-center space-y-4 p-4">
@@ -56,14 +50,8 @@ const MePage = () => {
           friends here. Feel free to explore or start a new community.
         </p>
 
-        {/* 
-          4. Chỉ hiển thị lời mời gọi nếu user đã được load, 
-             danh sách server đã được load, VÀ danh sách đó rỗng.
-        */}
         {servers && servers.length === 0 && (
           <div className="pt-4 animate-fade-in">
-            {" "}
-            {/* Thêm hiệu ứng cho đẹp */}
             <p className="mb-2 text-sm text-zinc-500">
               It looks like you are not in any servers yet.
             </p>

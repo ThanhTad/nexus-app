@@ -1,10 +1,8 @@
 import { redirect } from "next/navigation";
 
-// Import các hàm API server-side
 import { getConversationByIdSC } from "@/lib/api/server/conversations";
 import { getMyProfileSC } from "@/lib/api/server/profiles";
 
-// Import các component UI
 import { ChatInput } from "@/components/chat/chat-input";
 import { ChatMessages } from "@/components/chat/chat-messages";
 import { ChatHeader } from "@/components/chat/chat-header";

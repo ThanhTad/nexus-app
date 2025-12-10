@@ -17,42 +17,33 @@ const ServerLayout = async ({
   params: { serverId: string };
 }) => {
   const resolvedParams = await params;
-  // 1. Kiểm tra đăng nhập trước tiên
   const { userId } = await auth();
   if (!userId) {
-    // Middleware của Clerk sẽ xử lý, nhưng đây là một lớp bảo vệ an toàn
     return redirect("/sign-in");
   }
 
-  // 2. Fetch đồng thời cả server details và thông tin member (bao gồm cả profile)
-  // Chỉ cần 2 API call thay vì 3.
   const [server, member] = await Promise.all([
     getServerDetailsSC(resolvedParams.serverId),
     getMyMemberInfoSC(resolvedParams.serverId),
   ]);
 
-  // 3. Kiểm tra kết quả
-  // Nếu không có server, hoặc user không phải là thành viên -> redirect
   if (!server || !member) {
-    return redirect("/"); // Redirect về trang chủ an toàn hơn
+    return redirect("/");
   }
 
-  // 4. Lấy profile từ object member đã có. KHÔNG cần gọi API riêng.
   const profile = member.profile;
 
-  // 5. Kiểm tra nếu profile bị thiếu (lỗi dữ liệu không nhất quán)
   if (!profile) {
     console.error("Profile not found for a valid member. Data inconsistency!");
     return redirect("/");
   }
 
-  // 6. Render layout, bọc mọi thứ trong Provider
   return (
     <MemberProvider member={member}>
       <ChannelLayout
         left={<ServerSidebar server={server} profile={profile} />}
         main={children}
-        right={<MemberSidebar serverId={resolvedParams.serverId} />}
+        right={<MemberSidebar server={server} />}
       />
     </MemberProvider>
   );

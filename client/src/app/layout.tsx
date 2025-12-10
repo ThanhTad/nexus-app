@@ -15,6 +15,7 @@ import { SocketProvider } from "@/components/providers/socket-provider";
 import { PresenceProvider } from "@/components/providers/presence-provider";
 import { WebRTCProvider } from "@/components/providers/webrtc-provider";
 import { WebRTCErrorNotice } from "@/components/webrtc-error-notice";
+import { Toaster } from "sonner";
 
 // Cấu hình font chữ (ví dụ: Open Sans)
 const font = Open_Sans({ subsets: ["latin"] });
@@ -58,6 +59,7 @@ export default function RootLayout({
                     {/* Nội dung chính của các trang sẽ được render ở đây */}
                     {children}
                     <WebRTCErrorNotice />
+                    <Toaster richColors position="top-right" />
                   </QueryProvider>
                 </WebRTCProvider>
               </PresenceProvider>

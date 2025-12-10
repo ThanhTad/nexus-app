@@ -10,7 +10,8 @@ import { ChatHeader } from "@/components/chat/chat-header";
 import { TypingIndicator } from "@/components/chat/typing-indicator";
 import { getMyMemberInfoSC } from "@/lib/api/server/members";
 import { ChannelType } from "@/types";
-import MediaGrid from "@/components/MediaGrid";
+import MediaGrid from "@/components/webrtc/MediaGrid";
+import { VoiceChannelLayout } from "@/components/layout/voice-channel-layout";
 
 interface ChannelIdPageProps {
   params: {
@@ -25,53 +26,87 @@ const ChannelIdPage = async ({ params }: ChannelIdPageProps) => {
   const { userId } = await auth();
   if (!userId) return <RedirectToSignIn />;
 
-  let channel, member, server;
-
-  try {
-    [channel, member, server] = await Promise.all([
-      getChannelByIdSC(resolvedParams.serverId, resolvedParams.channelId),
-      getMyMemberInfoSC(resolvedParams.serverId),
-      getServerDetailsSC(resolvedParams.serverId),
-    ]);
-  } catch (error) {
-    console.error("[CHANNEL_ID_PAGE_API_ERROR]", error);
-    return redirect("/servers/me"); // Redirect nếu có lỗi API
-  }
+  const [channel, member, server] = await Promise.all([
+    getChannelByIdSC(resolvedParams.serverId, resolvedParams.channelId),
+    getMyMemberInfoSC(resolvedParams.serverId),
+    getServerDetailsSC(resolvedParams.serverId),
+  ]);
 
   if (!channel || !member || !server) return redirect("/servers/me");
 
-  return (
-    <div className="bg-white dark:bg-[#313338] flex h-full">
-      {/* Voice Grid (trái) */}
-      {channel.type === ChannelType.AUDIO && (
-        <div className="flex-1 overflow-hidden">
-          <MediaGrid />
-        </div>
-      )}
-
-      {/* Chat UI (phải) */}
-      <div className="w-[350px] flex flex-col border-l border-zinc-700">
+  if (channel.type === ChannelType.TEXT) {
+    return (
+      <div className="bg-white dark:bg-[#313338] flex flex-col h-full">
         <ChatHeader
           name={channel.name}
           server={server}
           type="channel"
           profile={member?.profile}
+          channelType={channel.type}
         />
         <div className="flex-1 overflow-y-auto">
-          <ChatMessages chatId={channel.id} channelName={channel.name} />
+          <ChatMessages
+            chatId={channel.id}
+            channelName={channel.name}
+            type="channel"
+          />
         </div>
         <TypingIndicator channelId={channel.id} />
         <ChatInput
           name={channel.name}
           type="channel"
+          server={server}
+          channel={channel}
           query={{
             channelId: channel.id,
             serverId: channel.serverId,
           }}
         />
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (
+    channel.type === ChannelType.AUDIO ||
+    channel.type === ChannelType.VIDEO
+  ) {
+    return (
+      <VoiceChannelLayout
+        mainContent={<MediaGrid />}
+        chatSidebar={
+          <>
+            <ChatHeader
+              name={channel.name}
+              server={server}
+              type="channel"
+              profile={member?.profile}
+              channelType={channel.type}
+            />
+            <div className="flex-1 overflow-y-auto">
+              <ChatMessages
+                chatId={channel.id}
+                channelName={channel.name}
+                type="channel"
+              />
+            </div>
+            <TypingIndicator channelId={channel.id} />
+            <ChatInput
+              name={channel.name}
+              type="channel"
+              server={server}
+              channel={channel}
+              query={{
+                channelId: channel.id,
+                serverId: channel.serverId,
+              }}
+            />
+          </>
+        }
+      />
+    );
+  }
+
+  return null;
 };
 
 export default ChannelIdPage;

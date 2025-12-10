@@ -1,6 +1,6 @@
 // client/src/app/(auth)/sign-up/[[...sign-up]]/page.tsx
-import { SignUp } from "@clerk/nextjs";
+import SignUpClient from "../../../../components/sign-up-client";
 
 export default function Page() {
-  return <SignUp />;
+  return <SignUpClient />;
 }

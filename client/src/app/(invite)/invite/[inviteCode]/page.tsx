@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useApiClient } from "@/hooks/use-api-client";
 import { joinServer } from "@/lib/api/client/servers";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 const InviteCodePage = () => {
   const router = useRouter();
@@ -21,6 +22,7 @@ const InviteCodePage = () => {
     if (!inviteCode) {
       // Nếu không có code, không làm gì cả (hoặc có thể redirect)
       setMessage("Invalid invite code.");
+      toast.error("Invalid invite code provided.");
       return;
     }
 
@@ -31,6 +33,7 @@ const InviteCodePage = () => {
 
         // Nếu thành công, redirect đến server
         if (server) {
+          toast.success(`Successfully joined "${server.name}"!`);
           router.push(`/servers/${server.id}`);
         } else {
           setMessage(
@@ -39,7 +42,10 @@ const InviteCodePage = () => {
         }
       } catch (error) {
         console.error("Error joining server:", error);
-        setMessage("An error occurred. Please try again.");
+        const errorMessage =
+          "An error occurred while trying to join the server.";
+        setMessage(errorMessage);
+        toast.error(errorMessage);
       }
     };
 
