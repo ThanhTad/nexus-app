@@ -3,25 +3,31 @@
 import { useForm, useWatch } from "react-hook-form";
 import * as z from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { useSocket } from "@/components/providers/socket-provider";
 import { useRef, useEffect } from "react";
 import { useModalStore } from "@/hooks/use-modal-store";
 import TextareaAutosize from "react-textarea-autosize";
-import { EmojiPicker } from "frimousse";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import dynamic from "next/dynamic";
+import { Channel, FullServer } from "@/types";
+import { SOCKET_EVENTS } from "@/lib/constants";
 
 interface ChannelChatInputProps {
   type: "channel";
   name: string;
   query: { serverId: string; channelId: string };
+  server: FullServer;
+  channel: Channel;
 }
 
 interface ConversationChatInputProps {
   type: "conversation";
   name: string;
   query: { conversationId: string };
+  server?: never;
+  channel?: never;
 }
 
 type ChatInputProps = ChannelChatInputProps | ConversationChatInputProps;
@@ -30,7 +36,25 @@ const formSchema = z.object({
   content: z.string().min(1),
 });
 
-export const ChatInput = ({ query, name, type }: ChatInputProps) => {
+const DynamicEmojiPicker = dynamic(
+  () => import("@/components/chat/dynamic-emoji-picker"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex justify-center items-center w-full h-full">
+        <Loader2 className="h-6 w-6 text-zinc-400 animate-spin" />
+      </div>
+    ),
+  }
+);
+
+export const ChatInput = ({
+  query,
+  name,
+  type,
+  server,
+  channel,
+}: ChatInputProps) => {
   const { socket } = useSocket();
   const { onOpen } = useModalStore();
 
@@ -43,20 +67,19 @@ export const ChatInput = ({ query, name, type }: ChatInputProps) => {
   const contentValue = useWatch({ control: form.control, name: "content" });
   const isLoading = form.formState.isSubmitting;
 
-  // gửi tin nhắn
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     if (!socket || !values.content) return;
 
     if (type === "channel") {
-      socket.emit("stopTyping", { channelId: query.channelId });
+      socket.emit(SOCKET_EVENTS.stopTyping, { channelId: query.channelId });
       typingRef.current = false;
-      socket.emit("sendMessage", {
+      socket.emit(SOCKET_EVENTS.sendMessage, {
         content: values.content,
         channelId: query.channelId,
         serverId: query.serverId,
       });
     } else {
-      socket.emit("sendDirectMessage", {
+      socket.emit(SOCKET_EVENTS.sendDirectMessage, {
         content: values.content,
         conversationId: query.conversationId,
       });
@@ -65,22 +88,21 @@ export const ChatInput = ({ query, name, type }: ChatInputProps) => {
     form.reset();
   };
 
-  // Typing indicator debounce
   useEffect(() => {
     if (!socket || !contentValue) return;
     if (type !== "channel") return;
 
     if (!typingRef.current) {
       typingRef.current = true;
-      socket.emit("startTyping", { channelId: query.channelId });
+      socket.emit(SOCKET_EVENTS.startTyping, { channelId: query.channelId });
     }
 
     const timeout = setTimeout(() => {
       if (typingRef.current) {
-        socket.emit("stopTyping", { channelId: query.channelId });
+        socket.emit(SOCKET_EVENTS.stopTyping, { channelId: query.channelId });
         typingRef.current = false;
       }
-    }, 500); // debounce 500ms
+    }, 500);
 
     return () => clearTimeout(timeout);
   }, [contentValue, socket, query, type]);
@@ -109,8 +131,9 @@ export const ChatInput = ({ query, name, type }: ChatInputProps) => {
                   <div className="flex items-end gap-2 bg-[#383a40] dark:bg-[#2b2d31] rounded-lg px-2 py-1.5">
                     {/* nút thêm file */}
                     <button
+                      aria-label="Attach a file"
                       type="button"
-                      onClick={() => onOpen("messageFile", { query })}
+                      onClick={() => onOpen("messageFile", { server, channel })}
                       className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-[#404249] transition"
                       disabled={isDisabled}
                     >
@@ -139,25 +162,17 @@ export const ChatInput = ({ query, name, type }: ChatInputProps) => {
                         <button
                           type="button"
                           className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-[#404249] transition"
+                          aria-label="Open emoji picker"
                         >
                           😀
                         </button>
                       </PopoverTrigger>
-                      <PopoverContent className="p-2 w-64 h-72 overflow-hidden">
-                        <EmojiPicker.Root
-                          onEmojiSelect={(emoji) =>
-                            handleEmojiSelect(emoji.emoji)
-                          }
-                        >
-                          <EmojiPicker.Search />
-                          <EmojiPicker.Viewport>
-                            <EmojiPicker.Loading>Loading…</EmojiPicker.Loading>
-                            <EmojiPicker.Empty>
-                              No emoji found.
-                            </EmojiPicker.Empty>
-                            <EmojiPicker.List />
-                          </EmojiPicker.Viewport>
-                        </EmojiPicker.Root>
+                      <PopoverContent
+                        side="top"
+                        sideOffset={10}
+                        className="p-0 border-none w-80 h-96 bg-transparent shadow-none mb-2"
+                      >
+                        <DynamicEmojiPicker onEmojiSelect={handleEmojiSelect} />
                       </PopoverContent>
                     </Popover>
 
@@ -166,6 +181,7 @@ export const ChatInput = ({ query, name, type }: ChatInputProps) => {
                       type="submit"
                       disabled={isLoading || isDisabled}
                       className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-[#404249] transition"
+                      aria-label="Send message"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"

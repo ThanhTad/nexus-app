@@ -1,6 +1,7 @@
 "use client";
 
 import { useSocket } from "@/components/providers/socket-provider";
+import { SOCKET_EVENTS } from "@/lib/constants";
 import { useEffect, useState } from "react";
 
 interface TypingIndicatorProps {
@@ -40,12 +41,12 @@ export const TypingIndicator = ({ channelId }: TypingIndicatorProps) => {
       }
     };
 
-    socket.on("userTyping", handleUserTyping);
-    socket.on("userStoppedTyping", handleUserStoppedTyping);
+    socket.on(SOCKET_EVENTS.userTyping, handleUserTyping);
+    socket.on(SOCKET_EVENTS.userStoppedTyping, handleUserStoppedTyping);
 
     return () => {
-      socket.off("userTyping", handleUserTyping);
-      socket.off("userStoppedTyping", handleUserStoppedTyping);
+      socket.off(SOCKET_EVENTS.userTyping, handleUserTyping);
+      socket.off(SOCKET_EVENTS.userStoppedTyping, handleUserStoppedTyping);
     };
   }, [socket, channelId]);
 

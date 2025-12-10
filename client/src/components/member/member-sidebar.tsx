@@ -1,22 +1,15 @@
 // client/src/components/member/member-sidebar.tsx
 
-import { MemberRole } from "@/types";
+import { FullServer, MemberRole } from "@/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-
-// Import các hàm API client
-import { getServerDetailsSC } from "@/lib/api/server/servers";
-
-// Component con đã tạo từ trước
 import { ServerMember } from "@/components/server/server-member";
 
 interface MemberSidebarProps {
-  serverId: string;
+  server: FullServer;
 }
 
-export const MemberSidebar = async ({ serverId }: MemberSidebarProps) => {
-  const server = await getServerDetailsSC(serverId);
-
+export const MemberSidebar = async ({ server }: MemberSidebarProps) => {
   if (!server) {
     return (
       <div className="flex flex-col h-full text-primary w-full p-4">
@@ -25,7 +18,6 @@ export const MemberSidebar = async ({ serverId }: MemberSidebarProps) => {
     );
   }
 
-  // Phân loại thành viên theo vai trò
   const admins = server.members.filter((m) => m.role === MemberRole.ADMIN);
   const moderators = server.members.filter(
     (m) => m.role === MemberRole.MODERATOR

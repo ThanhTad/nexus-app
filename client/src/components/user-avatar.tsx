@@ -6,7 +6,7 @@ interface UserAvatarProps {
   src?: string;
   className?: string;
   userId?: string;
-  fallback?: string; // ví dụ: ký tự đầu tên user
+  fallback?: string;
 }
 
 export const UserAvatar = ({

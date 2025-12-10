@@ -7,6 +7,7 @@ import { ServerSkeleton } from "../loaders/server-skeleton";
 import { useAuth } from "@clerk/nextjs";
 import { getMyServers } from "@/lib/api/client/servers";
 import { useApiClient } from "@/hooks/use-api-client";
+import { QUERY_KEYS } from "@/lib/constants";
 
 export const NavigationServerList = () => {
   const { isSignedIn } = useAuth();
@@ -17,7 +18,7 @@ export const NavigationServerList = () => {
     isLoading,
     isError,
   } = useQuery({
-    queryKey: ["servers"],
+    queryKey: QUERY_KEYS.servers,
     queryFn: () => getMyServers(apiClient),
     enabled: isSignedIn,
   });

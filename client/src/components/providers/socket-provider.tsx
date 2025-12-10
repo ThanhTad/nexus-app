@@ -22,15 +22,14 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    if (!isSignedIn) return; // chỉ connect khi đã đăng nhập
+    if (!isSignedIn) return;
 
     let socketInstance: Socket;
 
     const connectSocket = async () => {
       try {
         const token = await getToken();
-        const backendUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+        const backendUrl = process.env.NEXT_PUBLIC_API_URL;
 
         socketInstance = ClientIO(backendUrl, {
           auth: { token },
@@ -61,7 +60,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         console.log("🛑 Socket disconnected on cleanup");
       }
     };
-  }, [isSignedIn, getToken]); // chạy lại khi login/logout
+  }, [isSignedIn, getToken]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected }}>

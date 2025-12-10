@@ -6,6 +6,7 @@ import Image from "next/image";
 import { X, Loader2 } from "lucide-react";
 import type { OurFileRouter } from "@/app/api/uploadthing/core";
 import { useState } from "react";
+import { toast } from "sonner";
 
 interface FileUploadProps {
   onChange: (url?: string) => void;
@@ -67,7 +68,7 @@ export const FileUpload = ({ onChange, value, endpoint }: FileUploadProps) => {
       onUploadError={(error: Error) => {
         setIsUploading(false);
         setLocalPreview(null);
-        console.error("Upload error:", error);
+        toast.error(`Upload failed: ${error.message}`);
       }}
     />
   );

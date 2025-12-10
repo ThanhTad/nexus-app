@@ -1,6 +1,5 @@
 // src/components/conversation/conversation-sidebar.tsx
-
-"use an client";
+"use client";
 
 import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -27,8 +26,6 @@ export const ConversationSidebar = ({
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  // 1. Lọc danh sách conversations dựa trên searchTerm
-  //    Sử dụng useMemo để tối ưu, chỉ tính toán lại khi cần thiết.
   const filteredConversations = useMemo(() => {
     const term = debouncedSearchTerm.toLowerCase().trim();
     if (!term) return conversations;
