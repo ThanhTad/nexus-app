@@ -221,7 +221,8 @@ export type ModalType =
   | "deleteChannel"
   | "editChannel"
   | "messageFile"
-  | "deleteMessage";
+  | "deleteMessage"
+  | "deleteAccount";
 
 /**
  * Định nghĩa các kiểu dữ liệu cơ bản có thể được dùng làm
@@ -245,6 +246,7 @@ export interface ModalData {
   channelType?: ChannelType;
   apiUrl?: string;
   query?: QueryParams;
+  onConfirm?: () => void;
 }
 
 /**
@@ -271,7 +273,6 @@ export interface PaginatedMessagesResponse {
   nextCursor: string | null;
 }
 
-// types/signaling
 export interface JoinVoiceChannelPayload {
   voiceChannelId: string;
 }

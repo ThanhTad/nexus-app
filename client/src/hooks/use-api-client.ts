@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import axios, { AxiosInstance } from "axios";
-import { useMemo } from "react"; // <-- Import useMemo
+import { useMemo } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 

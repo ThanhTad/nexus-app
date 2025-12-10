@@ -7,18 +7,28 @@ interface ChatSocketProps {
   addKey: string;
   updateKey: string;
   queryKey: QueryKey;
+  chatId: string;
+  type: "channel" | "conversation";
 }
 
 export const useChatSocket = ({
   addKey,
   updateKey,
   queryKey,
+  chatId,
+  type,
 }: ChatSocketProps) => {
   const { socket } = useSocket();
   const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!socket) return;
+
+    if (type === "channel") {
+      socket.emit("joinChannel", chatId);
+    } else if (type === "conversation") {
+      socket.emit("joinConversation", { conversationId: chatId });
+    }
 
     type QueryData = InfiniteData<
       PaginatedResponse<MessageWithMemberWithProfile>
@@ -40,11 +50,9 @@ export const useChatSocket = ({
     };
 
     const handleAdd = (message: MessageWithMemberWithProfile) => {
-      // Log 1: Kiểm tra xem hàm có được gọi và nhận được tin nhắn mới không
       console.log("SOCKET: Received new message:", message);
 
       queryClient.setQueryData<QueryData>(queryKey, (oldData) => {
-        // Log 2: Xem dữ liệu cache cũ trước khi cập nhật
         console.log("SOCKET: Old data cache:", oldData);
 
         if (!oldData || !oldData.pages || oldData.pages.length === 0) {
@@ -60,14 +68,13 @@ export const useChatSocket = ({
 
         newPages[0] = {
           ...firstPage,
-          items: [message, ...newPages[0].items],
+          items: [message, ...firstPage.items],
         };
         const newData = {
           ...oldData,
           pages: newPages,
         };
 
-        // Log 3: Xem dữ liệu cache mới sẽ được set
         console.log("SOCKET: New data to be set:", newData);
 
         return newData;
@@ -81,5 +88,5 @@ export const useChatSocket = ({
       socket.off(updateKey, handleUpdate);
       socket.off(addKey, handleAdd);
     };
-  }, [socket, queryClient, queryKey, addKey, updateKey]);
+  }, [socket, queryClient, queryKey, addKey, updateKey, chatId, type]);
 };
