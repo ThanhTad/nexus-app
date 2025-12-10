@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useSocket } from "./socket-provider";
+import { SOCKET_EVENTS } from "@/lib/constants";
 
 type PresenceContextType = {
   onlineUserIds: Set<string>;
@@ -48,11 +49,11 @@ export const PresenceProvider = ({
       setOnlineUserIds(new Set());
     };
 
-    socket.on("updateOnlineUsers", handleUpdate);
+    socket.on(SOCKET_EVENTS.updateOnlineUsers, handleUpdate);
     socket.on("disconnect", handleDisconnect);
 
     return () => {
-      socket.off("updateOnlineUsers", handleUpdate);
+      socket.off(SOCKET_EVENTS.updateOnlineUsers, handleUpdate);
       socket.off("disconnect", handleDisconnect);
     };
   }, [socket]);

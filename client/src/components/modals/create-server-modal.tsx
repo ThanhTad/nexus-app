@@ -26,6 +26,7 @@ import { useModalStore } from "@/hooks/use-modal-store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "@/hooks/use-api-client";
 import { createServer } from "@/lib/api/client/servers";
+import { toast } from "sonner";
 
 // Zod schema để validate form
 const formSchema = z.object({
@@ -58,21 +59,19 @@ export const CreateServerModal = () => {
       return createServer(apiClient, values);
     },
     // Xử lý khi mutation thành công
-    onSuccess: () => {
+    onSuccess: (newServer) => {
       // Vô hiệu hóa cache cho query có key là "servers"
       // Điều này sẽ khiến React Query tự động fetch lại dữ liệu mới nhất cho danh sách server
       queryClient.invalidateQueries({ queryKey: ["servers"] });
 
       form.reset();
       onClose();
-      // Bạn vẫn có thể dùng router.refresh() ở đây nếu các component khác cần cập nhật,
-      // nhưng đối với danh sách server, invalidateQueries là đủ.
-      // Hoặc có thể không cần refresh gì cả, React Query sẽ lo.
+      toast.success(`Server "${newServer.name}" created successfully!`);
     },
     // Xử lý khi có lỗi
     onError: (error) => {
-      // Có thể hiển thị thông báo lỗi cho người dùng ở đây (ví dụ: dùng toast)
       console.error("Failed to create server:", error);
+      toast.error("Failed to create server. Please try again later.");
     },
   });
 

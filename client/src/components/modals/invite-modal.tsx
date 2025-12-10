@@ -16,6 +16,7 @@ import { useModalStore } from "@/hooks/use-modal-store";
 import { useOrigin } from "@/hooks/use-origin";
 import { useApiClient } from "@/hooks/use-api-client";
 import { refreshInviteCode } from "@/lib/api/client/servers";
+import { toast } from "sonner";
 
 export const InviteModal = () => {
   const { onOpen, isOpen, onClose, type, data } = useModalStore();
@@ -52,8 +53,10 @@ export const InviteModal = () => {
       // Mở lại modal với dữ liệu server đã được cập nhật
       // Điều này sẽ làm cho inviteUrl tự động cập nhật
       onOpen("invite", { server: updatedServer });
+      toast.success("New invite link generated!");
     } catch (error) {
       console.error(error);
+      toast.error("Failed to generate a new link.");
     } finally {
       setIsLoading(false);
     }

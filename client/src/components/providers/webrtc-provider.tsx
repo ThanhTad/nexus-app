@@ -1,4 +1,4 @@
-// client/src/components/providers/WebRTCProvider.tsx
+// client/src/components/providers/webrtc-provider.tsx
 "use client";
 
 import React, {
@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useParams } from "next/navigation";
 import { useSocket } from "./socket-provider";
 import {
   JoinVoiceChannelPayload,
@@ -22,6 +23,8 @@ import {
   IncomingIceCandidateEvent,
 } from "@/types";
 import { audioManager } from "@/lib/audio-manager";
+import { SOCKET_EVENTS } from "@/lib/constants";
+import { audioMonitor } from "@/lib/audio-monitor";
 
 const ICE_SERVERS: RTCConfiguration = {
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
@@ -38,21 +41,34 @@ interface VoiceChannelMember {
   userId: string;
 }
 
+interface RemoteUserState {
+  isMuted: boolean;
+  isDeafened: boolean;
+}
+
+interface VoiceState {
+  userId: string;
+  socketId: string;
+}
+
 interface WebRTCContextType {
   joinVoiceChannel: (channelId: string) => Promise<void>;
   leaveVoiceChannel: () => void;
   toggleMute: () => void;
   toggleDeafen: () => void;
+
   localStream: MediaStream | null;
   remoteStreams: Record<string, MediaStream>;
+
   voiceChannelMembers: Record<string, VoiceChannelMember>;
+  activeChannelId: string | null;
+
   isMuted: boolean;
   isDeafened: boolean;
-  activeChannelId: string | null;
+
   error: WebRTCErrorType;
   clearError: () => void;
 
-  // screen share
   localScreenStream: MediaStream | null;
   remoteScreenStreams: Record<string, MediaStream>;
   isScreenSharing: boolean;
@@ -63,6 +79,10 @@ interface WebRTCContextType {
   toggleCamera: () => void;
   localCameraStream: MediaStream | null;
   remoteCameraStreams: Record<string, MediaStream>;
+
+  remoteUserStates: Record<string, RemoteUserState>;
+  speakingUsers: Set<string>;
+  channelUsers: Record<string, VoiceState[]>;
 }
 
 const WebRTCContext = createContext<WebRTCContextType | null>(null);
@@ -78,6 +98,9 @@ type RemoteAudioMap = Record<string, HTMLAudioElement>;
 
 export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
   const { socket } = useSocket();
+  const params = useParams();
+
+  // --- STATE ---
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStreams, setRemoteStreams] = useState<
     Record<string, MediaStream>
@@ -85,49 +108,125 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
   const [voiceChannelMembers, setVoiceChannelMembers] = useState<
     Record<string, VoiceChannelMember>
   >({});
+
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [error, setError] = useState<WebRTCErrorType>(null);
 
-  // screen share
+  // Screen Share & Camera
   const [localScreenStream, setLocalScreenStream] =
     useState<MediaStream | null>(null);
   const [remoteScreenStreams, setRemoteScreenStreams] = useState<
     Record<string, MediaStream>
   >({});
-  const screenTrackSendersRef = useRef<Record<string, RTCRtpSender>>({});
-
-  const peerConnectionsRef = useRef<PeerConnectionsMap>({});
-  const remoteAudioElementsRef = useRef<RemoteAudioMap>({});
-  const mountedRef = useRef(true);
-
   const [isCameraOn, setIsCameraOn] = useState(false);
-  const localCameraStream = useRef<MediaStream | null>(null);
+  const [localCameraStream, setLocalCameraStream] =
+    useState<MediaStream | null>(null);
   const [remoteCameraStreams, setRemoteCameraStreams] = useState<
     Record<string, MediaStream>
   >({});
 
+  // Optimized States
+  const [remoteUserStates, setRemoteUserStates] = useState<
+    Record<string, RemoteUserState>
+  >({});
+  const [speakingUsers, setSpeakingUsers] = useState<Set<string>>(new Set());
+  const [channelUsers, setChannelUsers] = useState<
+    Record<string, VoiceState[]>
+  >({});
+
+  // --- REFS ---
+  const peerConnectionsRef = useRef<PeerConnectionsMap>({});
+  const remoteAudioElementsRef = useRef<RemoteAudioMap>({});
+  const screenTrackSendersRef = useRef<Record<string, RTCRtpSender>>({});
+  const mountedRef = useRef(true);
+
   const clearError = useCallback(() => setError(null), []);
   const isScreenSharing = !!localScreenStream;
 
-  // --- cleanup helper ---
-  const cleanupPeer = useCallback((socketId: string) => {
-    // 1. Đóng và xóa Peer Connection
-    const pc = peerConnectionsRef.current[socketId];
-    if (pc) {
-      // Dừng các transceivers để báo hiệu kết thúc track
-      pc.getTransceivers().forEach((transceiver) => {
-        if (transceiver.stop) {
-          transceiver.stop();
+  useEffect(() => {
+    if (!socket || !params?.serverId) return;
+    const serverId = params.serverId as string;
+
+    const onServerVoiceStates = (data: Record<string, VoiceState[]>) => {
+      setChannelUsers(data);
+    };
+
+    const onServerVoiceUpdate = (data: {
+      type: "join" | "leave";
+      userId: string;
+      voiceChannelId: string;
+      socketId: string;
+    }) => {
+      setChannelUsers((prev) => {
+        const currentUsers = prev[data.voiceChannelId] || [];
+        if (data.type === "join") {
+          if (currentUsers.some((u) => u.userId === data.userId)) return prev;
+          return {
+            ...prev,
+            [data.voiceChannelId]: [
+              ...currentUsers,
+              { userId: data.userId, socketId: data.socketId },
+            ],
+          };
+        } else {
+          return {
+            ...prev,
+            [data.voiceChannelId]: currentUsers.filter(
+              (u) => u.userId !== data.userId
+            ),
+          };
         }
       });
+    };
+
+    socket.on(SOCKET_EVENTS.serverVoiceStates, onServerVoiceStates);
+    socket.on("server-voice-update", onServerVoiceUpdate);
+
+    socket.emit(SOCKET_EVENTS.getServerVoiceStates, { serverId });
+
+    return () => {
+      socket.off(SOCKET_EVENTS.serverVoiceStates, onServerVoiceStates);
+      socket.off("server-voice-update", onServerVoiceUpdate);
+      setChannelUsers({});
+    };
+  }, [socket, params?.serverId]);
+
+  useEffect(() => {
+    if (localStream && socket && socket.id) {
+      if (!isMuted) {
+        audioMonitor.addStream(socket.id, localStream);
+      } else {
+        audioMonitor.removeStream(socket.id);
+      }
+    }
+
+    Object.entries(remoteStreams).forEach(([id, stream]) => {
+      if (!remoteUserStates[id]?.isMuted) {
+        audioMonitor.addStream(id, stream);
+      } else {
+        audioMonitor.removeStream(id);
+      }
+    });
+
+    const interval = setInterval(() => {
+      setSpeakingUsers((prev) => audioMonitor.getSpeakingUsers(prev));
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [localStream, remoteStreams, socket, isMuted, remoteUserStates]);
+
+  const cleanupPeer = useCallback((socketId: string) => {
+    const pc = peerConnectionsRef.current[socketId];
+    if (pc) {
       pc.close();
     }
     delete peerConnectionsRef.current[socketId];
-    delete screenTrackSendersRef.current[socketId]; // Dọn dẹp sender của screen share
+    delete screenTrackSendersRef.current[socketId];
 
-    // 2. Dọn dẹp các remote streams khỏi state (nếu component còn mounted)
+    audioMonitor.removeStream(socketId);
+
     if (mountedRef.current) {
       setRemoteStreams((prev) => {
         const newState = { ...prev };
@@ -140,14 +239,17 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
         return newState;
       });
       setRemoteCameraStreams((prev) => {
-        // Đừng quên dọn dẹp camera stream
+        const newState = { ...prev };
+        delete newState[socketId];
+        return newState;
+      });
+      setRemoteUserStates((prev) => {
         const newState = { ...prev };
         delete newState[socketId];
         return newState;
       });
     }
 
-    // 3. Dọn dẹp audio element tương ứng
     const audioEl = remoteAudioElementsRef.current[socketId];
     if (audioEl) {
       audioEl.pause();
@@ -155,9 +257,8 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
       audioEl.remove();
       delete remoteAudioElementsRef.current[socketId];
     }
-  }, []); // Không có dependency vì chỉ dùng refs và hàm setState
+  }, []);
 
-  // --- create PeerConnection ---
   const createPeerConnection = useCallback(
     (targetSocketId: string) => {
       const existing = peerConnectionsRef.current[targetSocketId];
@@ -165,14 +266,11 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
 
       const pc = new RTCPeerConnection(ICE_SERVERS);
 
-      // add voice tracks
       if (localStream) {
-        localStream.getTracks().forEach((track) => {
-          pc.addTrack(track, localStream);
-        });
+        localStream
+          .getTracks()
+          .forEach((track) => pc.addTrack(track, localStream));
       }
-
-      // add screen tracks
       if (localScreenStream) {
         const screenTrack = localScreenStream.getVideoTracks()[0];
         if (screenTrack) {
@@ -180,14 +278,17 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
           screenTrackSendersRef.current[targetSocketId] = sender;
         }
       }
+      if (localCameraStream) {
+        const camTrack = localCameraStream.getVideoTracks()[0];
+        if (camTrack) pc.addTrack(camTrack, localCameraStream);
+      }
 
       pc.ontrack = (event) => {
         if (!mountedRef.current) return;
-        const remote = event.streams && event.streams[0];
+        const remote = event.streams[0];
         if (!remote) return;
 
         if (event.track.kind === "video") {
-          // check nếu track này từ screen share
           if (event.track.label.toLowerCase().includes("screen")) {
             setRemoteScreenStreams((prev) => ({
               ...prev,
@@ -215,20 +316,19 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
             targetSocketId,
             candidate: event.candidate.toJSON(),
           };
-          socket.emit("webrtc-ice-candidate", payload);
+          socket.emit(SOCKET_EVENTS.webrtcIceCandidate, payload);
         }
       };
 
       pc.onconnectionstatechange = () => {
-        const state = pc.connectionState;
-        console.log(`Connection state with ${targetSocketId}: ${state}`);
-
-        if (state === "failed") {
+        if (pc.connectionState === "failed") {
           setError("CONNECTION_FAILED");
           pc.restartIce();
         }
-
-        if (state === "closed" || state === "disconnected") {
+        if (
+          pc.connectionState === "closed" ||
+          pc.connectionState === "disconnected"
+        ) {
           cleanupPeer(targetSocketId);
         }
       };
@@ -236,16 +336,75 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
       peerConnectionsRef.current[targetSocketId] = pc;
       return pc;
     },
-    [localStream, localScreenStream, socket, activeChannelId, cleanupPeer]
+    [
+      localStream,
+      localScreenStream,
+      localCameraStream,
+      socket,
+      activeChannelId,
+      cleanupPeer,
+    ]
   );
 
-  // --- join voice channel ---
+  const leaveVoiceChannel = useCallback(() => {
+    setActiveChannelId((currentChannelId) => {
+      if (socket && currentChannelId) {
+        audioManager.play("leave");
+        socket.emit(SOCKET_EVENTS.leaveVoiceChannel, {
+          voiceChannelId: currentChannelId,
+        });
+      }
+
+      Object.values(peerConnectionsRef.current).forEach((pc) => pc.close());
+      peerConnectionsRef.current = {};
+
+      localStream?.getTracks().forEach((t) => t.stop());
+      setLocalStream(null);
+
+      localScreenStream?.getTracks().forEach((t) => t.stop());
+      setLocalScreenStream(null);
+      screenTrackSendersRef.current = {};
+
+      localCameraStream?.getTracks().forEach((t) => t.stop());
+      setLocalCameraStream(null);
+      setIsCameraOn(false);
+
+      setRemoteStreams({});
+      setVoiceChannelMembers({});
+      setRemoteScreenStreams({});
+      setRemoteCameraStreams({});
+      setRemoteUserStates({});
+      setSpeakingUsers(new Set());
+
+      Object.values(remoteAudioElementsRef.current).forEach((audio) => {
+        audio.pause();
+        audio.srcObject = null;
+        audio.remove();
+      });
+      remoteAudioElementsRef.current = {};
+
+      if (socket && socket.id) audioMonitor.removeStream(socket.id);
+
+      return null;
+    });
+  }, [socket, localStream, localScreenStream, localCameraStream]);
+
+  const leaveVoiceChannelRef = useRef(leaveVoiceChannel);
+  useEffect(() => {
+    leaveVoiceChannelRef.current = leaveVoiceChannel;
+  }, [leaveVoiceChannel]);
+
   const joinVoiceChannel = useCallback(
     async (channelId: string) => {
+      if (activeChannelId) leaveVoiceChannel();
       if (!socket) return;
 
       await audioManager.initialize();
       audioManager.play("join");
+
+      setActiveChannelId(channelId);
+      const payload: JoinVoiceChannelPayload = { voiceChannelId: channelId };
+      socket.emit(SOCKET_EVENTS.joinVoiceChannel, payload);
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -257,87 +416,70 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
         setLocalStream(stream);
-        setActiveChannelId(channelId);
-
-        const payload: JoinVoiceChannelPayload = { voiceChannelId: channelId };
-        socket.emit("join-voice-channel", payload);
+        setIsMuted(false);
+        setIsDeafened(false);
       } catch (err) {
         console.error("getUserMedia failed", err);
-        if (
-          err instanceof DOMException &&
-          (err.name === "NotAllowedError" ||
-            err.name === "PermissionDeniedError")
-        ) {
-          setError("DEVICE_PERMISSION_DENIED");
-        }
+        setError("DEVICE_PERMISSION_DENIED");
       }
     },
-    [socket]
+    [socket, activeChannelId, leaveVoiceChannel]
   );
 
-  // --- leave voice channel ---
-  const leaveVoiceChannel = useCallback(() => {
-    audioManager.play("leave");
-    if (socket && activeChannelId) {
-      socket.emit("leave-voice-channel", { voiceChannelId: activeChannelId });
-    }
-
-    Object.values(peerConnectionsRef.current).forEach((pc) => {
-      try {
-        pc.close();
-      } catch {}
-    });
-    peerConnectionsRef.current = {};
-
-    localStream?.getTracks().forEach((t) => t.stop());
-    setLocalStream(null);
-    setRemoteStreams({});
-    setVoiceChannelMembers({});
-    setActiveChannelId(null);
-
-    localScreenStream?.getTracks().forEach((t) => t.stop());
-    setLocalScreenStream(null);
-    setRemoteScreenStreams({});
-    screenTrackSendersRef.current = {};
-
-    localCameraStream.current?.getTracks().forEach((t) => t.stop());
-    localCameraStream.current = null;
-    setIsCameraOn(false);
-
-    Object.values(remoteAudioElementsRef.current).forEach((audio) => {
-      audio.pause();
-      audio.srcObject = null;
-      audio.remove();
-    });
-    remoteAudioElementsRef.current = {};
-  }, [socket, activeChannelId, localStream, localScreenStream]);
-
-  // --- toggle mic ---
   const toggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      const newState = !prev;
+      if (socket && activeChannelId) {
+        socket.emit(SOCKET_EVENTS.userStateChange, {
+          voiceChannelId: activeChannelId,
+          isMuted: newState,
+          isDeafened: isDeafened,
+        });
+      }
+      return newState;
+    });
+  }, [socket, activeChannelId, isDeafened]);
+
+  const toggleDeafen = useCallback(() => {
+    setIsDeafened((prev) => {
+      const newState = !prev;
+      const newMutedState = newState ? true : isMuted;
+
+      Object.values(remoteAudioElementsRef.current).forEach((audio) => {
+        audio.muted = newState;
+      });
+
+      if (newState && !isMuted) setIsMuted(true);
+
+      if (socket && activeChannelId) {
+        socket.emit(SOCKET_EVENTS.userStateChange, {
+          voiceChannelId: activeChannelId,
+          isMuted: newMutedState,
+          isDeafened: newState,
+        });
+      }
+      return newState;
+    });
+  }, [socket, activeChannelId, isMuted]);
+
+  useEffect(() => {
     if (!localStream) return;
-    const newState = !isMuted;
-    setIsMuted(newState);
+    localStream.getAudioTracks().forEach((track) => {
+      track.enabled = !isMuted;
+    });
+  }, [localStream, isMuted]);
 
-    if (!newState && isDeafened) {
-      setIsDeafened(false);
-      Object.values(remoteAudioElementsRef.current).forEach(
-        (audio) => (audio.muted = false)
-      );
-    }
-  }, [localStream, isMuted, isDeafened]);
-
-  // --- toggle camera ---
   const toggleCamera = useCallback(async () => {
     if (isCameraOn) {
-      // tắt camera
-      localCameraStream.current?.getTracks().forEach((t) => t.stop());
+      localCameraStream?.getTracks().forEach((t) => t.stop());
       setIsCameraOn(false);
-      localCameraStream.current = null;
-
-      // gỡ track ra khỏi peer connection
+      setLocalCameraStream(null);
       Object.values(peerConnectionsRef.current).forEach((pc) => {
         pc.getSenders().forEach((sender) => {
-          if (sender.track?.kind === "video") {
+          if (
+            sender.track?.kind === "video" &&
+            !sender.track.label.includes("screen")
+          ) {
             pc.removeTrack(sender);
           }
         });
@@ -348,9 +490,8 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
           video: true,
           audio: false,
         });
-        localCameraStream.current = camStream;
+        setLocalCameraStream(camStream);
         setIsCameraOn(true);
-
         const camTrack = camStream.getVideoTracks()[0];
         Object.values(peerConnectionsRef.current).forEach((pc) => {
           pc.addTrack(camTrack, camStream);
@@ -359,60 +500,12 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
         console.error("Error starting camera", err);
       }
     }
-  }, [isCameraOn]);
+  }, [isCameraOn, localCameraStream]);
 
-  // --- toggle deafen ---
-  const toggleDeafen = useCallback(() => {
-    const newState = !isDeafened;
-    setIsDeafened(newState);
-
-    Object.values(remoteAudioElementsRef.current).forEach((audio) => {
-      audio.muted = newState;
-    });
-
-    if (newState && !isMuted) {
-      setIsMuted(true);
-    }
-  }, [isDeafened, isMuted]);
-
-  // --- sync mic track enable state ---
-  useEffect(() => {
-    if (!localStream) return;
-    localStream.getAudioTracks().forEach((track) => {
-      track.enabled = !isMuted;
-    });
-  }, [localStream, isMuted]);
-
-  // --- start screen sharing ---
-  const startScreenSharing = useCallback(async () => {
-    if (isScreenSharing) return;
-    try {
-      const screenStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: false,
-      });
-      setLocalScreenStream(screenStream);
-
-      const screenTrack = screenStream.getVideoTracks()[0];
-      Object.entries(peerConnectionsRef.current).forEach(([socketId, pc]) => {
-        const sender = pc.addTrack(screenTrack, screenStream);
-        screenTrackSendersRef.current[socketId] = sender;
-      });
-
-      screenTrack.onended = () => stopScreenSharing();
-    } catch (err) {
-      console.error("Error starting screen sharing", err);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isScreenSharing]);
-
-  // --- stop screen sharing ---
   const stopScreenSharing = useCallback(() => {
     if (!isScreenSharing || !localScreenStream) return;
-
     localScreenStream.getTracks().forEach((t) => t.stop());
     setLocalScreenStream(null);
-
     Object.entries(screenTrackSendersRef.current).forEach(
       ([socketId, sender]) => {
         const pc = peerConnectionsRef.current[socketId];
@@ -422,7 +515,25 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
     screenTrackSendersRef.current = {};
   }, [isScreenSharing, localScreenStream]);
 
-  // --- signaling handlers ---
+  const startScreenSharing = useCallback(async () => {
+    if (isScreenSharing) return;
+    try {
+      const screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+      setLocalScreenStream(screenStream);
+      const screenTrack = screenStream.getVideoTracks()[0];
+      Object.entries(peerConnectionsRef.current).forEach(([socketId, pc]) => {
+        const sender = pc.addTrack(screenTrack, screenStream);
+        screenTrackSendersRef.current[socketId] = sender;
+      });
+      screenTrack.onended = () => stopScreenSharing();
+    } catch (err) {
+      console.error("Error starting screen sharing", err);
+    }
+  }, [isScreenSharing, stopScreenSharing]);
+
   useEffect(() => {
     mountedRef.current = true;
     if (!socket)
@@ -430,13 +541,14 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
         mountedRef.current = false;
       };
 
-    const onInitialUsers = ({ users }: { users: VoiceChannelMember[] }) => {
+    const onInitialUsers = ({ users }: { users: Record<string, string> }) => {
       const map: Record<string, VoiceChannelMember> = {};
-      users.forEach((u) => (map[u.socketId] = u));
+      Object.entries(users).forEach(([socketId, userId]) => {
+        map[socketId] = { socketId, userId };
+      });
       setVoiceChannelMembers(map);
-
-      users.forEach((u) => {
-        if (u.socketId !== socket.id) createPeerConnection(u.socketId);
+      Object.keys(users).forEach((socketId) => {
+        if (socketId !== socket.id) createPeerConnection(socketId);
       });
     };
 
@@ -448,6 +560,10 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
         ...prev,
         [socketId]: { socketId, userId },
       }));
+      setRemoteUserStates((prev) => ({
+        ...prev,
+        [socketId]: { isMuted: false, isDeafened: false },
+      }));
 
       const pc = createPeerConnection(socketId);
       try {
@@ -457,17 +573,31 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
           targetSocketId: socketId,
           offer: pc.localDescription!.toJSON(),
         };
-        socket.emit("webrtc-offer", send);
+        socket.emit(SOCKET_EVENTS.webrtcOffer, send);
       } catch (err) {
         console.error("Offer error", err);
         setError("SIGNALING_ERROR");
       }
     };
 
+    const onUserStateUpdated = ({
+      socketId,
+      isMuted,
+      isDeafened,
+    }: {
+      socketId: string;
+      isMuted: boolean;
+      isDeafened: boolean;
+    }) => {
+      setRemoteUserStates((prev) => ({
+        ...prev,
+        [socketId]: { isMuted, isDeafened },
+      }));
+    };
+
     const onOffer = async (payload: IncomingOfferEvent) => {
       const { senderSocketId, offer } = payload;
       if (senderSocketId === socket.id || !mountedRef.current) return;
-
       const pc = createPeerConnection(senderSocketId);
       try {
         await pc.setRemoteDescription(new RTCSessionDescription(offer));
@@ -477,7 +607,7 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
           targetSocketId: senderSocketId,
           answer: pc.localDescription!.toJSON(),
         };
-        socket.emit("webrtc-answer", send);
+        socket.emit(SOCKET_EVENTS.webrtcAnswer, send);
       } catch (err) {
         console.error("Answer error", err);
         setError("SIGNALING_ERROR");
@@ -487,32 +617,19 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
     const onAnswer = async (payload: IncomingAnswerEvent) => {
       const { senderSocketId, answer } = payload;
       const pc = peerConnectionsRef.current[senderSocketId];
-      if (!pc) return;
-      try {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      } catch (err) {
-        console.warn("setRemoteDescription(answer) failed", err);
-      }
+      if (pc) await pc.setRemoteDescription(new RTCSessionDescription(answer));
     };
 
     const onIce = async (payload: IncomingIceCandidateEvent) => {
       const { senderSocketId, candidate } = payload;
       const pc = peerConnectionsRef.current[senderSocketId];
-      if (!pc || !candidate) return;
-      try {
+      if (pc && candidate)
         await pc.addIceCandidate(new RTCIceCandidate(candidate));
-      } catch (err) {
-        console.warn("addIceCandidate failed", err);
-      }
     };
 
     const onUserLeft = (payload: UserLeftPayload) => {
       const { socketId } = payload;
-
-      // Dọn dẹp tất cả tài nguyên WebRTC liên quan đến user này
       cleanupPeer(socketId);
-
-      // Cập nhật lại danh sách thành viên
       setVoiceChannelMembers((prev) => {
         const copy = { ...prev };
         delete copy[socketId];
@@ -520,49 +637,37 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
       });
     };
 
-    const onConnect = () => {
-      if (activeChannelId) {
-        socket.emit("join-voice-channel", { voiceChannelId: activeChannelId });
-        Object.values(peerConnectionsRef.current).forEach((pc) => pc.close());
-        peerConnectionsRef.current = {};
-        setRemoteStreams({});
-        setRemoteScreenStreams({});
-        setVoiceChannelMembers({});
-      }
-    };
-
     const onDisconnect = () => {
       Object.values(peerConnectionsRef.current).forEach((pc) => pc.close());
       peerConnectionsRef.current = {};
       setRemoteStreams({});
-      setRemoteScreenStreams({});
       setVoiceChannelMembers({});
+      setRemoteUserStates({});
+      setSpeakingUsers(new Set());
     };
 
-    socket.on("voice-channel-users", onInitialUsers);
-    socket.on("user-joined-voice", onUserJoined);
-    socket.on("webrtc-offer", onOffer);
-    socket.on("webrtc-answer", onAnswer);
-    socket.on("webrtc-ice-candidate", onIce);
-    socket.on("user-left-voice", onUserLeft);
-
-    socket.on("connect", onConnect);
+    socket.on(SOCKET_EVENTS.voiceChannelUsers, onInitialUsers);
+    socket.on(SOCKET_EVENTS.userJoinedVoice, onUserJoined);
+    socket.on(SOCKET_EVENTS.incomingWebrtcOffer, onOffer);
+    socket.on(SOCKET_EVENTS.incomingWebrtcAnswer, onAnswer);
+    socket.on(SOCKET_EVENTS.incomingWebrtcIceCandidate, onIce);
+    socket.on(SOCKET_EVENTS.userLeftVoice, onUserLeft);
+    socket.on(SOCKET_EVENTS.userStateUpdated, onUserStateUpdated);
     socket.on("disconnect", onDisconnect);
 
     return () => {
-      socket.off("voice-channel-users", onInitialUsers);
-      socket.off("user-joined-voice", onUserJoined);
-      socket.off("webrtc-offer", onOffer);
-      socket.off("webrtc-answer", onAnswer);
-      socket.off("webrtc-ice-candidate", onIce);
-      socket.off("user-left-voice", onUserLeft);
-      socket.off("connect", onConnect);
+      socket.off(SOCKET_EVENTS.voiceChannelUsers, onInitialUsers);
+      socket.off(SOCKET_EVENTS.userJoinedVoice, onUserJoined);
+      socket.off(SOCKET_EVENTS.incomingWebrtcOffer, onOffer);
+      socket.off(SOCKET_EVENTS.incomingWebrtcAnswer, onAnswer);
+      socket.off(SOCKET_EVENTS.incomingWebrtcIceCandidate, onIce);
+      socket.off(SOCKET_EVENTS.userLeftVoice, onUserLeft);
+      socket.off(SOCKET_EVENTS.userStateUpdated, onUserStateUpdated);
       socket.off("disconnect", onDisconnect);
       mountedRef.current = false;
     };
   }, [socket, createPeerConnection, activeChannelId, cleanupPeer]);
 
-  // --- manage remote audio elements ---
   useEffect(() => {
     Object.entries(remoteStreams).forEach(([socketId, stream]) => {
       if (!remoteAudioElementsRef.current[socketId]) {
@@ -574,34 +679,23 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
         remoteAudioElementsRef.current[socketId] = audio;
       }
     });
-
-    const currentIds = new Set(Object.keys(remoteStreams));
-    Object.entries(remoteAudioElementsRef.current).forEach(
-      ([socketId, audio]) => {
-        if (!currentIds.has(socketId)) {
-          audio.pause();
-          audio.srcObject = null;
-          audio.remove();
-          delete remoteAudioElementsRef.current[socketId];
-        }
-      }
-    );
   }, [remoteStreams, isDeafened]);
 
-  // --- sync deafen ---
   useEffect(() => {
     Object.values(remoteAudioElementsRef.current).forEach((audio) => {
       audio.muted = isDeafened;
     });
   }, [isDeafened]);
 
-  // --- full cleanup on unmount ---
   useEffect(() => {
+    const handleBeforeUnload = () => leaveVoiceChannelRef.current();
+    window.addEventListener("beforeunload", handleBeforeUnload);
     return () => {
       mountedRef.current = false;
-      leaveVoiceChannel();
+      leaveVoiceChannelRef.current();
+      window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, [leaveVoiceChannel]);
+  }, []);
 
   const value: WebRTCContextType = {
     joinVoiceChannel,
@@ -616,17 +710,19 @@ export const WebRTCProvider = ({ children }: { children: React.ReactNode }) => {
     activeChannelId,
     error,
     clearError,
-
     localScreenStream,
     remoteScreenStreams,
     isScreenSharing,
     startScreenSharing,
     stopScreenSharing,
-
     isCameraOn,
     toggleCamera,
-    localCameraStream: localCameraStream.current,
+    localCameraStream,
     remoteCameraStreams,
+
+    remoteUserStates,
+    speakingUsers,
+    channelUsers,
   };
 
   return (

@@ -13,6 +13,7 @@ import {
 import { useModalStore } from "@/hooks/use-modal-store";
 import { Button } from "@/components/ui/button";
 import { useApiClient } from "@/hooks/use-api-client";
+import { toast } from "sonner";
 
 export const DeleteMessageModal = () => {
   const { isOpen, onClose, type, data } = useModalStore();
@@ -27,9 +28,11 @@ export const DeleteMessageModal = () => {
       setIsLoading(true);
       const url = qs.stringifyUrl({ url: apiUrl!, query });
       await apiClient.delete(url);
+      toast.success("Message deleted successfully.");
       onClose();
     } catch (error) {
       console.log(error);
+      toast.error("Failed to delete message. Please try again.");
     } finally {
       setIsLoading(false);
     }

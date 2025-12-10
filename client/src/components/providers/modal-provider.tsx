@@ -1,24 +1,49 @@
+// src/components/modal-provider.tsx
 "use client";
 
-import { useEffect, useState } from "react";
-import { CreateServerModal } from "@/components/modals/create-server-modal";
-import { MessageFileModal } from "../modals/message-file-modal";
-import { CreateChannelModal } from "../modals/create-channel-modal";
-import { InviteModal } from "../modals/invite-modal";
-import { MembersModal } from "../modals/members-modal";
-import { DeleteMessageModal } from "../modals/delete-message-modal";
+import dynamic from "next/dynamic";
+
+const CreateServerModal = dynamic(
+  () =>
+    import("@/components/modals/create-server-modal").then(
+      (mod) => mod.CreateServerModal
+    ),
+  { ssr: false }
+);
+const MessageFileModal = dynamic(
+  () =>
+    import("../modals/message-file-modal").then((mod) => mod.MessageFileModal),
+  { ssr: false }
+);
+const CreateChannelModal = dynamic(
+  () =>
+    import("../modals/create-channel-modal").then(
+      (mod) => mod.CreateChannelModal
+    ),
+  { ssr: false }
+);
+const InviteModal = dynamic(
+  () => import("../modals/invite-modal").then((mod) => mod.InviteModal),
+  { ssr: false }
+);
+const MembersModal = dynamic(
+  () => import("../modals/members-modal").then((mod) => mod.MembersModal),
+  { ssr: false }
+);
+const DeleteMessageModal = dynamic(
+  () =>
+    import("../modals/delete-message-modal").then(
+      (mod) => mod.DeleteMessageModal
+    ),
+  { ssr: false }
+);
+
+const ConfirmModal = dynamic(
+  () => import("../modals/confirm-modal").then((mod) => mod.ConfirmModal),
+  { ssr: false }
+);
 
 export const ModalProvider = () => {
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  if (!isMounted) {
-    return null;
-  }
-
   return (
     <>
       <CreateServerModal />
@@ -27,6 +52,7 @@ export const ModalProvider = () => {
       <InviteModal />
       <MembersModal />
       <DeleteMessageModal />
+      <ConfirmModal />
     </>
   );
 };

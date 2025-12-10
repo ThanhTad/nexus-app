@@ -28,8 +28,9 @@ import { useModalStore } from "@/hooks/use-modal-store";
 import { useApiClient } from "@/hooks/use-api-client";
 import { createChannel } from "@/lib/api/client/channels";
 import { useEffect } from "react";
+import { toast } from "sonner";
+import { useMutation } from "@tanstack/react-query";
 
-// Zod schema để validate form
 const formSchema = z.object({
   name: z
     .string()
@@ -39,7 +40,7 @@ const formSchema = z.object({
     .refine((name) => name.toLowerCase() !== "general", {
       message: "Channel name cannot be 'general'",
     }),
-  type: z.nativeEnum(ChannelType), // Validate dựa trên enum ChannelType
+  type: z.nativeEnum(ChannelType),
 });
 
 export const CreateChannelModal = () => {
@@ -48,7 +49,7 @@ export const CreateChannelModal = () => {
   const apiClient = useApiClient();
 
   const isModalOpen = isOpen && type === "createChannel";
-  const { server, channelType } = data; // Lấy server và channelType từ store
+  const { server, channelType } = data;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -57,8 +58,7 @@ export const CreateChannelModal = () => {
       type: channelType || ChannelType.TEXT,
     },
   });
-  // Cập nhật giá trị mặc định của form khi modal được mở
-  // (Ví dụ: khi click vào "+" ở khu vực Voice Channels, type mặc định sẽ là AUDIO)
+
   useEffect(() => {
     if (channelType) {
       form.setValue("type", channelType);
@@ -67,20 +67,25 @@ export const CreateChannelModal = () => {
     }
   }, [channelType, form]);
 
-  const isLoading = form.formState.isSubmitting;
-
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    if (!server) return;
-
-    try {
-      await createChannel(apiClient, server.id, values);
-
+  const { mutate, isPending } = useMutation({
+    mutationFn: (values: z.infer<typeof formSchema>) => {
+      if (!server) throw new Error("Server ID is missing!");
+      return createChannel(apiClient, server.id, values);
+    },
+    onSuccess: (newChannel) => {
+      toast.success(`Channel "${newChannel.name}" created.`);
       form.reset();
       onClose();
       router.refresh();
-    } catch (error) {
+    },
+    onError: (error) => {
       console.error("Failed to create channel:", error);
-    }
+      toast.error("Failed to create channel. Please try again.");
+    },
+  });
+
+  const onSubmit = (values: z.infer<typeof formSchema>) => {
+    mutate(values);
   };
 
   const handleClose = () => {
@@ -110,7 +115,7 @@ export const CreateChannelModal = () => {
                     </FormLabel>
                     <FormControl>
                       <Input
-                        disabled={isLoading}
+                        disabled={isPending}
                         className="bg-zinc-300/50 border-0 focus-visible:ring-0 text-black focus-visible:ring-offset-0"
                         placeholder="Enter channel name"
                         {...field}
@@ -186,8 +191,8 @@ export const CreateChannelModal = () => {
               />
             </div>
             <DialogFooter className="bg-gray-100 px-6 py-4">
-              <Button type="submit" disabled={isLoading}>
-                {isLoading ? "Creating..." : "Create"}
+              <Button type="submit" disabled={isPending}>
+                {isPending ? "Creating..." : "Create"}
               </Button>
             </DialogFooter>
           </form>
