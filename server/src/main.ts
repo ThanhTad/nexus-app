@@ -6,6 +6,7 @@ import * as bodyParser from 'body-parser';
 import { RedisIoAdapter } from './adapters/redis-io.adapter';
 import { RedisClientType } from 'redis';
 import { REDIS_PUB_CLIENT, REDIS_SUB_CLIENT } from './redis/redis.constants';
+import { PrismaClientExceptionFilter } from './prisma/prisma-client-exception.filter';
 
 async function bootstrap() {
   // Tạo một logger riêng cho quá trình bootstrap
@@ -41,8 +42,13 @@ async function bootstrap() {
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
+      transform: true,
     }),
   );
+
+  app.useGlobalFilters(new PrismaClientExceptionFilter());
+
+  app.useWebSocketAdapter(redisIoAdapter);
 
   app.setGlobalPrefix('api');
 

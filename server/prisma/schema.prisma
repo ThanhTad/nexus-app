@@ -143,12 +143,18 @@ model Message {
 
   deleted   Boolean  @default(false) // Cờ để soft delete (xóa mềm)
 
+  isEdited  Boolean  @default(false) // Đánh dấu tin nhắn đã bị sửa nội dung
+  replyToId String?                 // ID của tin nhắn mà nó đang trả lời (nếu có)
+  replyTo   Message? @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   Message[] @relation("MessageReplies")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Index để tối ưu tìm kiếm
   @@index([memberId])
   @@index([channelId])
+  @@index([replyToId])
 }
 
 // Model Conversation: Đại diện cho một cuộc trò chuyện giữa hai người
@@ -184,10 +190,18 @@ model DirectMessage {
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   deleted Boolean @default(false)
+
+  isEdited  Boolean  @default(false)
+  replyToId String?
+  replyTo   DirectMessage? @relation("DirectMessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies   DirectMessage[] @relation("DirectMessageReplies")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Index trên các khóa ngoại. Rất quan trọng để lấy tin nhắn của một cuộc trò chuyện.
   @@index([conversationId])
   @@index([profileId])
+  @@index([replyToId])
+
 }
