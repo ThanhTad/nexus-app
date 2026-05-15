@@ -15,6 +15,9 @@ import { ServerSection } from "./server-section";
 import { useCurrentMember } from "../providers/member-provider";
 import { ServerSidebarSkeleton } from "./server-sidebar-skeleton";
 import { ServerProfileSection } from "./server-sidebar-client";
+import { useEffect } from "react";
+import { useSocket } from "../providers/socket-provider";
+import { SOCKET_EVENTS } from "@/lib/constants";
 // import { ServerSearch } from "./server-search";
 
 interface ServerSidebarProps {
@@ -24,6 +27,13 @@ interface ServerSidebarProps {
 
 export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
   const { member: currentMember } = useCurrentMember();
+  const { socket, isConnected } = useSocket();
+
+  useEffect(() => {
+    if (socket && isConnected) {
+      socket.emit(SOCKET_EVENTS.getServerVoiceStates, { serverId: server.id });
+    }
+  }, [socket, isConnected, server.id]);
 
   if (!currentMember) {
     return <ServerSidebarSkeleton />;
@@ -39,28 +49,34 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
     (channel: Channel) => channel.type === ChannelType.VIDEO
   );
 
-  const role = server.members.find(
+  const currentMemberWithProfile = server.members.find(
     (member: MemberWithProfile) => member.profileId === currentMember.profileId
-  )?.role;
+  );
+  const role = currentMemberWithProfile?.role;
 
   return (
-    <div className="flex flex-col h-full text-primary w-full dark:bg-[#2B2D31] bg-[#F2F3F5]">
-      <ServerHeader server={server} role={role} />
-      <ScrollArea className="flex-1 px-3">
+    <div className="flex h-full w-full flex-col bg-[#f2f3f5] text-zinc-900 shadow-[inset_-1px_0_0_rgb(0_0_0/0.06)] dark:bg-[var(--nexus-sidebar)] dark:text-zinc-100 dark:shadow-[inset_-1px_0_0_var(--nexus-border)]">
+      <ServerHeader
+        server={server}
+        currentMember={currentMemberWithProfile}
+        role={role}
+      />
+      <ScrollArea className="flex-1 px-2.5">
         {/* TODO: ServerSearch component */}
-        <Separator className="bg-zinc-200 dark:bg-zinc-700 rounded-md my-2" />
+        <Separator className="my-2 rounded-md bg-zinc-300/70 dark:bg-white/10" />
 
         {/* Hiển thị Kênh Text */}
         {!!textChannels.length && (
-          <div className="mb-2">
+          <div className="mb-3">
             <ServerSection
               sectionType="channels"
               channelType={ChannelType.TEXT}
               role={role}
               label="Text Channels"
               server={server}
+              currentMember={currentMemberWithProfile}
             />
-            <div className="space-y-[2px]">
+            <div className="space-y-0.5">
               {textChannels.map((channel: Channel) => (
                 <ServerChannel
                   key={channel.id}
@@ -75,15 +91,16 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
 
         {/* Hiển thị Kênh Audio */}
         {!!audioChannels.length && (
-          <div className="mb-2">
+          <div className="mb-3">
             <ServerSection
               sectionType="channels"
               channelType={ChannelType.AUDIO}
               role={role}
               label="Voice Channels"
               server={server}
+              currentMember={currentMemberWithProfile}
             />
-            <div className="space-y-[2px]">
+            <div className="space-y-0.5">
               {audioChannels.map((channel: Channel) => (
                 <ServerChannel
                   key={channel.id}
@@ -98,15 +115,16 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
 
         {/* Hiển thị Kênh Video */}
         {!!videoChannels.length && (
-          <div className="mb-2">
+          <div className="mb-3">
             <ServerSection
               sectionType="channels"
               channelType={ChannelType.VIDEO}
               role={role}
               label="Video Channels"
               server={server}
+              currentMember={currentMemberWithProfile}
             />
-            <div className="space-y-[2px]">
+            <div className="space-y-0.5">
               {videoChannels.map((channel: Channel) => (
                 <ServerChannel
                   key={channel.id}
@@ -119,7 +137,7 @@ export const ServerSidebar = ({ server, profile }: ServerSidebarProps) => {
           </div>
         )}
       </ScrollArea>
-      <div className="mt-auto p-2">
+      <div className="mt-auto border-t border-zinc-300/70 p-2 dark:border-white/10">
         <ServerProfileSection profile={profile} />
       </div>
     </div>

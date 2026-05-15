@@ -1,6 +1,6 @@
 "use client";
 
-import { Member, Profile, Server, MemberRole } from "@/types";
+import { Member, MemberWithProfile, Profile, Server, MemberRole } from "@/types";
 import {
   ShieldAlert,
   ShieldCheck,
@@ -28,11 +28,13 @@ import {
 import { useCurrentMember } from "../providers/member-provider";
 import { useState } from "react";
 import { useApiClient } from "@/hooks/use-api-client";
+import { createConversation } from "@/lib/api/client/conversations";
 import { changeMemberRole, kickMember } from "@/lib/api/client/servers";
 import { canManageMember } from "@/lib/permissions";
 import { toast } from "sonner";
 
 interface ServerMemberProps {
+  currentMember?: MemberWithProfile;
   member: Member & { profile: Profile };
   server: Server;
 }
@@ -45,24 +47,47 @@ const roleIconMap = {
   [MemberRole.ADMIN]: <ShieldAlert className="h-4 w-4 text-rose-500" />,
 };
 
-export const ServerMember = ({ member, server }: ServerMemberProps) => {
+const roleColorMap = {
+  [MemberRole.GUEST]: "text-zinc-500 group-hover:text-zinc-600 dark:text-zinc-400 dark:group-hover:text-zinc-300",
+  [MemberRole.MODERATOR]: "text-indigo-500 dark:text-indigo-400",
+  [MemberRole.ADMIN]: "text-rose-500 dark:text-rose-400",
+};
+
+export const ServerMember = ({
+  currentMember: currentMemberProp,
+  member,
+  server,
+}: ServerMemberProps) => {
   const params = useParams();
   const router = useRouter();
   const apiClient = useApiClient();
-  const { member: currentMember } = useCurrentMember();
+  const { member: contextCurrentMember } = useCurrentMember();
+  const currentMember = currentMemberProp ?? contextCurrentMember;
 
   const [loadingId, setLoadingId] = useState("");
   const [optimisticRole, setOptimisticRole] = useState(member.role);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   if (!currentMember) return null;
 
   const icon = roleIconMap[optimisticRole];
 
-  const onClick = () => {
+  const onClick = async () => {
     if (member.profileId === currentMember.profileId) {
       return;
     }
-    router.push(`/servers/${params?.serverId}/conversations/${member.id}`);
+
+    setLoadingId(member.id);
+    try {
+      const conversation = await createConversation(apiClient, member.profile.email);
+      router.push(`/servers/me/${conversation.id}`);
+      router.refresh();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to open direct message.");
+    } finally {
+      setLoadingId("");
+    }
   };
 
   const onRoleChange = async (role: MemberRole) => {
@@ -97,8 +122,11 @@ export const ServerMember = ({ member, server }: ServerMemberProps) => {
   const canManage = canManageMember(currentMember, member);
 
   return (
-    <div className="group px-2 py-2 rounded-md flex items-center gap-x-2 w-full hover:bg-zinc-700/10 dark:hover:bg-zinc-700/50 transition mb-1 relative">
-      <button onClick={onClick} className="flex items-center gap-x-2 w-full">
+    <div className="group relative mb-0.5 flex w-full items-center gap-x-2 rounded-md px-2 py-1.5 transition hover:bg-zinc-300/60 dark:hover:bg-white/[0.07]">
+      <button
+        onClick={onClick}
+        className="flex min-w-0 flex-1 items-center gap-x-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60"
+      >
         <UserAvatar
           src={member.profile.imageUrl}
           className="h-8 w-8 md:h-8 md:w-8"
@@ -106,9 +134,10 @@ export const ServerMember = ({ member, server }: ServerMemberProps) => {
         />
         <p
           className={cn(
-            "font-semibold text-sm text-zinc-500 group-hover:text-zinc-600 dark:text-zinc-400 dark:group-hover:text-zinc-300 transition",
+            "line-clamp-1 text-left text-sm font-medium transition",
+            roleColorMap[optimisticRole],
             params?.memberId === member.id &&
-              "text-primary dark:text-zinc-200 dark:group-hover:text-white"
+            "text-zinc-900 dark:text-white"
           )}
         >
           {member.profile.name}
@@ -118,19 +147,41 @@ export const ServerMember = ({ member, server }: ServerMemberProps) => {
 
       {/* Menu quản lý */}
       {canManage && loadingId !== member.id && (
-        <div className="hidden group-hover:block ml-auto">
-          <DropdownMenu>
-            <DropdownMenuTrigger>
-              <MoreVertical className="h-4 w-4 text-zinc-500" />
+        <div
+          className={cn(
+            "ml-auto flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
+            isMenuOpen && "opacity-100",
+          )}
+        >
+          <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="rounded-md p-1 transition hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 dark:hover:bg-white/10"
+                onClick={(event) => event.stopPropagation()}
+                aria-label={`Manage ${member.profile.name}`}
+              >
+                <MoreVertical className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+              </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="left">
+            <DropdownMenuContent
+              align="end"
+              side="bottom"
+              sideOffset={6}
+              collisionPadding={12}
+              className="w-52 border-zinc-200 bg-white p-2 text-zinc-800 shadow-xl dark:border-white/10 dark:bg-[#111214] dark:text-zinc-300"
+            >
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="flex items-center">
                   <ShieldQuestion className="w-4 h-4 mr-2" />
                   <span>Role</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent
+                    alignOffset={-4}
+                    sideOffset={8}
+                    collisionPadding={12}
+                    className="border-zinc-200 bg-white p-2 text-zinc-800 shadow-xl dark:border-white/10 dark:bg-[#111214] dark:text-zinc-300"
+                  >
                     <DropdownMenuItem
                       onClick={() => onRoleChange(MemberRole.GUEST)}
                     >
@@ -162,7 +213,7 @@ export const ServerMember = ({ member, server }: ServerMemberProps) => {
         </div>
       )}
       {loadingId === member.id && (
-        <Loader2 className="animate-spin text-zinc-500 ml-auto w-4 h-4" />
+        <Loader2 className="ml-auto h-4 w-4 animate-spin text-zinc-500" />
       )}
     </div>
   );

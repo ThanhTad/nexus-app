@@ -21,7 +21,7 @@ import {
 import { useParams, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { ActionTooltip } from "@/components/action-tooltip";
-import { useWebRTC } from "../providers/webrtc-provider";
+import { useWebRTC } from "@/hooks/webrtc/useWebRTC";
 import { UserAvatar } from "../user-avatar";
 import { useSocket } from "../providers/socket-provider";
 import {
@@ -31,6 +31,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import { useWebRTCStore } from "@/hooks/webrtc/store";
+import { useModalStore } from "@/hooks/use-modal-store";
 
 interface VoiceMemberItemProps {
   member: Member & { profile: Profile };
@@ -39,27 +41,31 @@ interface VoiceMemberItemProps {
 
 const VoiceMemberItem = React.memo(
   ({ member, socketId }: VoiceMemberItemProps) => {
-    const { remoteUserStates, speakingUsers, isMuted, isDeafened } =
-      useWebRTC();
     const { socket } = useSocket();
 
     const isMe = socket?.id === socketId;
 
-    const isMemberMuted = isMe ? isMuted : remoteUserStates[socketId]?.isMuted;
-    const isMemberDeafened = isMe
-      ? isDeafened
-      : remoteUserStates[socketId]?.isDeafened;
-    const isSpeaking = speakingUsers.has(socketId);
+    const isMemberMuted = useWebRTCStore((state) =>
+      isMe ? state.isMuted : state.remoteUserStates[socketId]?.isMuted,
+    );
+
+    const isMemberDeafened = useWebRTCStore((state) =>
+      isMe ? state.isDeafened : state.remoteUserStates[socketId]?.isDeafened,
+    );
+
+    const isSpeaking = useWebRTCStore((state) =>
+      state.speakingUsers.has(socketId),
+    );
 
     return (
-      <div className="flex items-center justify-between group py-1 pr-2">
+      <div className="group flex items-center justify-between rounded-md py-1 pl-1 pr-2 transition hover:bg-zinc-300/40 dark:hover:bg-white/[0.04]">
         <div className="flex items-center gap-x-2 overflow-hidden">
           <div
             className={cn(
               "relative rounded-full transition-all duration-200 border-2 border-transparent",
               isSpeaking &&
-                !isMemberMuted &&
-                "border-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
+              !isMemberMuted &&
+              "border-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.55)]",
             )}
           >
             <UserAvatar
@@ -72,8 +78,8 @@ const VoiceMemberItem = React.memo(
             className={cn(
               "text-xs truncate transition-colors duration-200",
               isSpeaking
-                ? "text-emerald-500 font-semibold"
-                : "text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-300"
+                ? "font-semibold text-emerald-500 dark:text-emerald-400"
+                : "text-zinc-500 group-hover:text-zinc-700 dark:text-zinc-400 dark:group-hover:text-zinc-200",
             )}
           >
             {member.profile.name}
@@ -95,7 +101,7 @@ const VoiceMemberItem = React.memo(
         </div>
       </div>
     );
-  }
+  },
 );
 VoiceMemberItem.displayName = "VoiceMemberItem";
 
@@ -126,6 +132,7 @@ export const ServerChannel = ({
     channelUsers,
     voiceChannelMembers,
   } = useWebRTC();
+  const { onOpen } = useModalStore();
 
   const Icon = iconMap[channel.type];
   const isVoiceChannel =
@@ -135,11 +142,13 @@ export const ServerChannel = ({
 
   const onClick = () => {
     if (isVoiceChannel) {
-      if (isConnected) {
-        leaveVoiceChannel();
-      } else {
+      if (!isConnected) {
+        if (activeChannelId) {
+          leaveVoiceChannel();
+        }
         joinVoiceChannel(channel.id);
       }
+      router.push(`/servers/${server.id}/channels/${channel.id}`);
     } else {
       router.push(`/servers/${server.id}/channels/${channel.id}`);
     }
@@ -157,7 +166,7 @@ export const ServerChannel = ({
       Member & { profile: Profile }
     >();
     server.members.forEach((m) =>
-      serverMembersByUserId.set(m.profile.userId, m)
+      serverMembersByUserId.set(m.profile.userId, m),
     );
 
     return rawUsers
@@ -179,22 +188,27 @@ export const ServerChannel = ({
     <div>
       <div
         className={cn(
-          "group flex items-center gap-x-2 w-full px-2 py-2 mb-1 rounded-md transition",
-          "hover:bg-zinc-700/10 dark:hover:bg-zinc-700/50",
-          isActive && "bg-zinc-700/20 dark:bg-zinc-700"
+          "group mb-0.5 flex w-full items-center gap-x-2 rounded-md px-2 py-1.5 transition",
+          "hover:bg-zinc-300/60 dark:hover:bg-white/[0.07]",
+          (isActive || isConnected) && "bg-zinc-300/80 dark:bg-[var(--nexus-surface-hover)]",
         )}
       >
         <button
           onClick={onClick}
-          className="flex flex-1 items-center gap-x-2 text-left"
+          className="flex min-w-0 flex-1 items-center gap-x-2 text-left"
         >
-          <Icon className="flex-shrink-0 w-5 h-5 text-zinc-500 dark:text-zinc-400" />
+          <Icon
+            className={cn(
+              "h-4 w-4 flex-shrink-0 text-zinc-500 transition dark:text-zinc-400",
+              isConnected && "text-emerald-500 dark:text-emerald-400",
+            )}
+          />
           <p
             className={cn(
-              "line-clamp-1 font-semibold text-sm transition",
-              "text-zinc-500 group-hover:text-zinc-600 dark:text-zinc-400 dark:group-hover:text-zinc-300",
+              "line-clamp-1 text-sm font-medium transition",
+              "text-zinc-600 group-hover:text-zinc-800 dark:text-zinc-400 dark:group-hover:text-zinc-200",
               (isActive || isConnected) &&
-                "text-primary dark:text-zinc-200 dark:group-hover:text-white"
+              "text-zinc-900 dark:text-white",
             )}
           >
             {channel.name}
@@ -203,16 +217,23 @@ export const ServerChannel = ({
         {channel.name !== "general" && role !== MemberRole.GUEST && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <ActionTooltip label="Options">
-                <button className="hidden group-hover:flex items-center justify-center ml-auto p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-600 transition">
-                  <MoreVertical className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                </button>
-              </ActionTooltip>
+              <button
+                aria-label={`${channel.name} options`}
+                className="ml-auto flex items-center justify-center rounded p-1 opacity-0 transition hover:bg-zinc-200 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 group-hover:opacity-100 dark:hover:bg-white/10"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <MoreVertical className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+              </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-40 text-sm font-medium text-black dark:text-neutral-400">
+            <DropdownMenuContent
+              align="end"
+              side="bottom"
+              className="w-40 border-zinc-200 bg-white p-2 text-sm font-medium text-zinc-800 shadow-xl dark:border-white/10 dark:bg-[#111214] dark:text-zinc-300"
+            >
               <DropdownMenuItem
                 onClick={(e) => {
-                  e.stopPropagation(); /* TODO: Open Edit Modal */
+                  e.stopPropagation();
+                  onOpen("editChannel", { server, channel });
                 }}
               >
                 Edit Channel
@@ -220,7 +241,8 @@ export const ServerChannel = ({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={(e) => {
-                  e.stopPropagation(); /* TODO: Open Delete Modal */
+                  e.stopPropagation();
+                  onOpen("deleteChannel", { server, channel });
                 }}
                 className="text-rose-500 hover:text-rose-600"
               >
@@ -231,12 +253,12 @@ export const ServerChannel = ({
         )}
 
         {channel.name === "general" && (
-          <Lock className="ml-auto w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+          <Lock className="ml-auto h-3.5 w-3.5 text-zinc-500 dark:text-zinc-500" />
         )}
       </div>
 
       {membersToRender.length > 0 && (
-        <div className="pl-8 py-1 space-y-1">
+        <div className="space-y-0.5 py-1 pl-7">
           {membersToRender.map((member) => {
             if (isConnected) {
               return (
@@ -248,13 +270,13 @@ export const ServerChannel = ({
               );
             } else {
               return (
-                <div key={member.id} className="flex items-center gap-x-2 py-1">
+                <div key={member.id} className="flex items-center gap-x-2 rounded-md py-1 pl-1 pr-2 transition hover:bg-zinc-300/40 dark:hover:bg-white/[0.04]">
                   <UserAvatar
                     src={member.profile.imageUrl}
                     userId={member.profile.userId}
                     className="h-6 w-6 md:h-6 md:w-6 grayscale-[0.5] opacity-70 group-hover:opacity-100 transition"
                   />
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition">
+                  <span className="truncate text-xs text-zinc-500 transition group-hover:text-zinc-700 dark:text-zinc-400 dark:group-hover:text-zinc-200">
                     {member.profile.name}
                   </span>
                 </div>
