@@ -14,11 +14,12 @@ import { ChannelMemberGuard } from 'src/auth/guards/channel-member.guard';
 import { GetProfile } from 'src/auth/decorators/get-user.decorator';
 import type { Message, Profile } from '@prisma/client';
 import { ProfilePipe } from 'src/auth/pipes/profile.pipe';
+import { GetMessagesDto } from './dto/get-messages.dto';
 
 @Controller('channels/:channelId/messages')
 @UseGuards(AuthGuard, ChannelMemberGuard)
 export class MessagesController {
-  constructor(private readonly messagesService: MessagesService) {}
+  constructor(private readonly messagesService: MessagesService) { }
 
   /**
    * Endpoint để lấy lịch sử tin nhắn của một channel.
@@ -29,14 +30,13 @@ export class MessagesController {
   async findMessages(
     @Param('channelId') channelId: string,
     @GetProfile(ProfilePipe) profile: Profile,
-    @Query('cursor') cursor?: string,
-    @Query('limit') limit = 15,
+    @Query() query: GetMessagesDto,
   ): Promise<{ items: Message[]; nextCursor: string | null }> {
     return this.messagesService.findMessageWithCursor(
       channelId,
       profile,
-      Math.min(limit, 100),
-      cursor,
+      query.limit!,
+      query.cursor,
     );
   }
 

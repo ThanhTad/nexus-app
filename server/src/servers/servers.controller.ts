@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   UseGuards,
+  Delete,
 } from '@nestjs/common';
 import { ServersService } from './servers.service';
 import { CreateServerDto } from './dto/create-server.dto';
@@ -15,11 +16,12 @@ import { ServerMemberGuard } from 'src/auth/guards/server-member.guard';
 import { RoleGuard } from 'src/auth/guards/role.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { MemberRole } from '@prisma/client';
+import { RequireServerRole } from 'src/auth/decorators/server-member-role.decorator';
 
 @Controller('servers')
 @UseGuards(AuthGuard)
 export class ServersController {
-  constructor(private readonly serversService: ServersService) {}
+  constructor(private readonly serversService: ServersService) { }
 
   /**
    * Endpoint 1: Tạo Server mới
@@ -47,8 +49,7 @@ export class ServersController {
    * PATCH /api/servers/:serverId/invite-code
    */
   @Patch(':serverId/invite-code')
-  @UseGuards(ServerMemberGuard, RoleGuard)
-  @Roles(MemberRole.ADMIN, MemberRole.MODERATOR)
+  @RequireServerRole(MemberRole.ADMIN, MemberRole.MODERATOR)
   updateInviteCode(
     @Param('serverId') serverId: string,
     @GetUserId() userId: string,
@@ -73,8 +74,26 @@ export class ServersController {
    * GET /api/servers/:serverId
    */
   @Get(':serverId')
-  @UseGuards(ServerMemberGuard)
+  @RequireServerRole()
   findOne(@Param('serverId') serverId: string, @GetUserId() userId: string) {
     return this.serversService.findOne(serverId, userId);
+  }
+
+  @Delete(':serverId')
+  @RequireServerRole(MemberRole.ADMIN, MemberRole.MODERATOR)
+  deleteServer(
+    @Param('serverId') serverId: string,
+    @GetUserId() userId: string,
+  ) {
+    return this.serversService.delete(serverId, userId);
+  }
+
+  @Patch(':serverId')
+  @RequireServerRole()
+  leaveServer(
+    @Param('serverId') serverId: string,
+    @GetUserId() userId: string,
+  ) {
+    return this.serversService.leaveServer(serverId, userId);
   }
 }
