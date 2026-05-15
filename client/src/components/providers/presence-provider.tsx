@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useSocket } from "./socket-provider";
 import { SOCKET_EVENTS } from "@/lib/constants";
 
@@ -23,37 +23,52 @@ export const PresenceProvider = ({
 }) => {
   const { socket } = useSocket();
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
-  const latestUserIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!socket) return;
 
-    // Helper so sánh 2 Set có khác nhau không
-    const isSetEqual = (a: Set<string>, b: Set<string>) => {
-      if (a.size !== b.size) return false;
-      for (const v of a) if (!b.has(v)) return false;
-      return true;
+    const requestInitialPresence = () => {
+      socket.emit(SOCKET_EVENTS.getInitialPresence);
     };
 
-    // Event update từ server
-    const handleUpdate = (userIds: string[]) => {
-      const newSet = new Set(userIds);
-      if (!isSetEqual(latestUserIdsRef.current, newSet)) {
-        latestUserIdsRef.current = newSet;
-        setOnlineUserIds(newSet);
-      }
+    // 1. Nhận toàn bộ danh sách khi vừa connect
+    const handleInitialUsers = (userIds: string[]) => {
+      setOnlineUserIds(new Set(userIds));
     };
 
+    // 2. Lắng nghe và cập nhật Delta (Chỉ thêm/xóa 1 user)
+    const handleStatusChange = (payload: { userId: string; status: "online" | "offline" }) => {
+      setOnlineUserIds((prev) => {
+        const newSet = new Set(prev);
+        if (payload.status === "online") {
+          newSet.add(payload.userId);
+        } else {
+          newSet.delete(payload.userId);
+        }
+        return newSet;
+      });
+    };
+
+    // 3. Reset danh sách khi client bị mất kết nối (rớt mạng)
     const handleDisconnect = () => {
-      latestUserIdsRef.current = new Set();
       setOnlineUserIds(new Set());
     };
 
-    socket.on(SOCKET_EVENTS.updateOnlineUsers, handleUpdate);
+    // Đăng ký lắng nghe sự kiện
+    socket.on("connect", requestInitialPresence);
+    socket.on(SOCKET_EVENTS.initialOnlineUsers, handleInitialUsers);
+    socket.on(SOCKET_EVENTS.userStatusChange, handleStatusChange);
     socket.on("disconnect", handleDisconnect);
 
+    requestInitialPresence();
+    const retryTimeout = window.setTimeout(requestInitialPresence, 750);
+
     return () => {
-      socket.off(SOCKET_EVENTS.updateOnlineUsers, handleUpdate);
+      // Dọn dẹp sự kiện khi component unmount
+      window.clearTimeout(retryTimeout);
+      socket.off("connect", requestInitialPresence);
+      socket.off(SOCKET_EVENTS.initialOnlineUsers, handleInitialUsers);
+      socket.off(SOCKET_EVENTS.userStatusChange, handleStatusChange);
       socket.off("disconnect", handleDisconnect);
     };
   }, [socket]);

@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { io as ClientIO, Socket } from "socket.io-client";
 import { useAuth } from "@clerk/nextjs";
+import { toast } from "sonner";
 
 type SocketContextType = {
   socket: Socket | null;
@@ -20,6 +21,8 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const { isSignedIn, getToken } = useAuth();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+
+  const heartbeatIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!isSignedIn) return;
@@ -39,11 +42,32 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         socketInstance.on("connect", () => {
           setIsConnected(true);
           console.log("🔌 Socket connected:", socketInstance.id);
+
+          if (heartbeatIntervalRef.current) {
+            clearInterval(heartbeatIntervalRef.current);
+          }
+          heartbeatIntervalRef.current = setInterval(() => {
+            socketInstance.emit("heartbeat");
+          }, 30000);
+        });
+
+        socketInstance.on("messageError", (data: { message: string }) => {
+          toast.error(data.message, {
+            style: {
+              backgroundColor: "#ef4444",
+              color: "#fff",
+              border: "none",
+            },
+          });
         });
 
         socketInstance.on("disconnect", () => {
           setIsConnected(false);
           console.log("❌ Socket disconnected");
+
+          if (heartbeatIntervalRef.current) {
+            clearInterval(heartbeatIntervalRef.current);
+          }
         });
 
         setSocket(socketInstance);
@@ -55,6 +79,9 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     connectSocket();
 
     return () => {
+      if (heartbeatIntervalRef.current) {
+        clearInterval(heartbeatIntervalRef.current);
+      }
       if (socketInstance) {
         socketInstance.disconnect();
         console.log("🛑 Socket disconnected on cleanup");
