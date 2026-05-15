@@ -45,6 +45,15 @@
 
 :root {
   --radius: 0.625rem;
+  --nexus-rail: #1e1f22;
+  --nexus-sidebar: #2b2d31;
+  --nexus-main: #313338;
+  --nexus-surface: #383a40;
+  --nexus-surface-hover: #404249;
+  --nexus-surface-active: #4e5058;
+  --nexus-border: rgb(255 255 255 / 0.08);
+  --nexus-brand: #5865f2;
+  --nexus-brand-hover: #4752c4;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -79,6 +88,15 @@
 }
 
 .dark {
+  --nexus-rail: #1e1f22;
+  --nexus-sidebar: #2b2d31;
+  --nexus-main: #313338;
+  --nexus-surface: #383a40;
+  --nexus-surface-hover: #404249;
+  --nexus-surface-active: #4e5058;
+  --nexus-border: rgb(255 255 255 / 0.08);
+  --nexus-brand: #5865f2;
+  --nexus-brand-hover: #4752c4;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -118,6 +136,31 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  .nexus-focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e1f22];
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(113 113 122 / 0.45) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: rgb(113 113 122 / 0.45);
+    border-radius: 999px;
   }
 }
 

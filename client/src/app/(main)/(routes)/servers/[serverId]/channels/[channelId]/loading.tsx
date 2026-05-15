@@ -6,7 +6,7 @@ import {
 
 const ChannelIdLoading = () => {
   return (
-    <div className="bg-white dark:bg-[#313338] flex flex-col h-full">
+    <div className="flex h-full flex-col bg-white dark:bg-[var(--nexus-main)]">
       <ChatHeaderSkeleton />
       <ChatMessagesSkeleton />
       <ChatInputSkeleton />

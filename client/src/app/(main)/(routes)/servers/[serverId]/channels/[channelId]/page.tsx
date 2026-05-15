@@ -14,10 +14,10 @@ import MediaGrid from "@/components/webrtc/MediaGrid";
 import { VoiceChannelLayout } from "@/components/layout/voice-channel-layout";
 
 interface ChannelIdPageProps {
-  params: {
+  params: Promise<{
     serverId: string;
     channelId: string;
-  };
+  }>;
 }
 
 const ChannelIdPage = async ({ params }: ChannelIdPageProps) => {
@@ -36,7 +36,7 @@ const ChannelIdPage = async ({ params }: ChannelIdPageProps) => {
 
   if (channel.type === ChannelType.TEXT) {
     return (
-      <div className="bg-white dark:bg-[#313338] flex flex-col h-full">
+      <div className="flex h-full min-w-0 flex-col bg-white dark:bg-[var(--nexus-main)]">
         <ChatHeader
           name={channel.name}
           server={server}
@@ -44,13 +44,11 @@ const ChannelIdPage = async ({ params }: ChannelIdPageProps) => {
           profile={member?.profile}
           channelType={channel.type}
         />
-        <div className="flex-1 overflow-y-auto">
-          <ChatMessages
-            chatId={channel.id}
-            channelName={channel.name}
-            type="channel"
-          />
-        </div>
+        <ChatMessages
+          chatId={channel.id}
+          channelName={channel.name}
+          type="channel"
+        />
         <TypingIndicator channelId={channel.id} />
         <ChatInput
           name={channel.name}
@@ -82,13 +80,11 @@ const ChannelIdPage = async ({ params }: ChannelIdPageProps) => {
               profile={member?.profile}
               channelType={channel.type}
             />
-            <div className="flex-1 overflow-y-auto">
-              <ChatMessages
-                chatId={channel.id}
-                channelName={channel.name}
-                type="channel"
-              />
-            </div>
+            <ChatMessages
+              chatId={channel.id}
+              channelName={channel.name}
+              type="channel"
+            />
             <TypingIndicator channelId={channel.id} />
             <ChatInput
               name={channel.name}

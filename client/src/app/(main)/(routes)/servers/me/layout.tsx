@@ -1,4 +1,5 @@
 import { ConversationSidebar } from "@/components/conversation/conversation-sidebar";
+import { ConversationMobileToggle } from "@/components/conversation/conversation-mobile-toggle";
 import { getAllConversationsSC } from "@/lib/api/server/conversations";
 import { getMyProfileSC } from "@/lib/api/server/profiles";
 import { RedirectToSignIn } from "@clerk/nextjs";
@@ -15,14 +16,18 @@ const MeLayout = async ({ children }: { children: React.ReactNode }) => {
   }
 
   return (
-    <main className="h-full flex">
-      <div className="hidden md:flex h-full w-60 z-20 flex-col">
+    <main className="flex h-full min-w-0 overflow-hidden">
+      <ConversationMobileToggle
+        conversations={conversations}
+        currentProfile={profile}
+      />
+      <div className="z-20 hidden h-full w-60 flex-col md:flex">
         <ConversationSidebar
           conversations={conversations}
           currentProfile={profile}
         />
       </div>
-      <div className="flex-1 h-full">{children}</div>
+      <div className="h-full min-w-0 flex-1">{children}</div>
     </main>
   );
 };

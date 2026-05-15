@@ -22,11 +22,8 @@ const ProfilePage = async () => {
   };
 
   return (
-    <div className="flex flex-col items-center justify-start h-full p-4 md:p-8">
-      <div className="w-full max-w-4xl">
-        <h1 className="text-3xl font-bold mb-6">Tài khoản của tôi</h1>
-        <UserProfileCustom user={simpleUser} />
-      </div>
+    <div className="h-screen w-full overflow-hidden bg-white dark:bg-[var(--nexus-main)]">
+      <UserProfileCustom user={simpleUser} />
     </div>
   );
 };

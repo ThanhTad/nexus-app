@@ -9,17 +9,25 @@ import { ChatHeader } from "@/components/chat/chat-header";
 import { RedirectToSignIn } from "@clerk/nextjs";
 
 interface ConversationIdPageProps {
-  params: {
+  params: Promise<{
     conversationId: string;
-  };
+  }>;
 }
 
 const ConversationIdPage = async ({ params }: ConversationIdPageProps) => {
   const profile = await getMyProfileSC();
   if (!profile) return <RedirectToSignIn />;
 
-  const conversation = await getConversationByIdSC(params.conversationId);
+  const resolvedParams = await params;
+  const conversation = await getConversationByIdSC(resolvedParams.conversationId);
   if (!conversation) return redirect("/servers/me");
+
+  if (
+    conversation.profileOne.id !== profile.id &&
+    conversation.profileTwo.id !== profile.id
+  ) {
+    return redirect("/servers/me");
+  }
 
   // Xác định đối phương trong cuộc trò chuyện
   const otherProfile =
@@ -38,6 +46,7 @@ const ConversationIdPage = async ({ params }: ConversationIdPageProps) => {
         chatId={conversation.id}
         channelName={otherProfile.name}
         type="conversation"
+        currentProfileId={profile.id}
       />
       <ChatInput
         name={otherProfile.name}

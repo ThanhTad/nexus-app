@@ -1,7 +1,7 @@
 // client/src/app/page.tsx
 
 import { Button } from "@/components/ui/button";
-import { Medal } from "lucide-react";
+import { Hash, MessageCircle, Mic, ShieldCheck, Sparkles, Video } from "lucide-react";
 import Link from "next/link";
 import { Poppins } from "next/font/google";
 
@@ -16,53 +16,101 @@ const headingFont = Poppins({
 
 const LandingPage = () => {
   return (
-    // Sử dụng Flexbox để căn giữa nội dung theo cả chiều dọc và ngang
-    <div className="flex items-center justify-center flex-col min-h-full bg-slate-100 dark:bg-slate-900">
-      <div
-        className={cn(
-          "flex items-center justify-center flex-col",
-          headingFont.className
-        )}
-      >
-        {/* Phần "Huy hiệu" */}
-        <div className="mb-4 flex items-center border shadow-sm p-4 bg-amber-100 text-amber-700 rounded-full uppercase">
-          <Medal className="h-6 w-6 mr-2" />
-          No. 1 Community Platform
-        </div>
+    <div className="min-h-full overflow-hidden bg-[#202225] text-white">
+      <div className="mx-auto grid min-h-screen w-full max-w-7xl items-center gap-10 px-6 py-12 lg:grid-cols-[0.9fr_1.1fr] lg:px-10">
+        <section className="max-w-2xl">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-indigo-200">
+            <Sparkles className="h-4 w-4" />
+            Realtime chat, voice and screen sharing
+          </div>
 
-        {/* Tiêu đề chính */}
-        <h1 className="text-3xl md:text-6xl text-center text-neutral-800 dark:text-neutral-200 mb-6">
-          Nexus helps teams move
-        </h1>
+          <div className={headingFont.className}>
+            <h1 className="text-4xl font-semibold tracking-tight text-white md:text-6xl">
+              Build your community in one focused workspace.
+            </h1>
+          </div>
 
-        {/* Tiêu đề phụ với màu gradient */}
-        <div className="text-3xl md:text-6xl bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white px-4 p-2 rounded-md pb-4 w-fit">
-          work forward.
-        </div>
-      </div>
+          <p className="mt-5 max-w-xl text-base leading-7 text-zinc-300 md:text-lg">
+            Nexus brings channels, direct messages, voice rooms, video and moderation together in a dark-first collaboration app.
+          </p>
 
-      {/* Mô tả ngắn */}
-      <div className="text-sm md:text-xl text-neutral-400 mt-4 max-w-xs md:max-w-2xl text-center mx-auto">
-        Collaborate, manage projects, and reach new productivity peaks. From
-        high rises to the home office, the way your team works is unique -
-        accomplish it all with Nexus.
-      </div>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <SignedOut>
+              <Link href="/sign-up">
+                <Button size="lg" className="w-full bg-indigo-600 text-white hover:bg-indigo-500 sm:w-auto">
+                  Get Nexus for free
+                </Button>
+              </Link>
+            </SignedOut>
 
-      {/* Nút Kêu gọi Hành động (Call to Action) */}
-      <div className="mt-6">
-        {/* Hiển thị cho người dùng CHƯA đăng nhập */}
-        <SignedOut>
-          <Link href="/sign-up">
-            <Button size="lg">Get Nexus for free</Button>
-          </Link>
-        </SignedOut>
+            <SignedIn>
+              <Link href="/servers/me">
+                <Button size="lg" className="w-full bg-indigo-600 text-white hover:bg-indigo-500 sm:w-auto">
+                  Open Nexus
+                </Button>
+              </Link>
+            </SignedIn>
 
-        {/* Hiển thị cho người dùng ĐÃ đăng nhập */}
-        <SignedIn>
-          <Link href="/servers/me">
-            <Button size="lg">Open Nexus</Button>
-          </Link>
-        </SignedIn>
+            <Link href="/sign-in">
+              <Button size="lg" variant="ghost" className="w-full text-zinc-200 hover:bg-white/10 hover:text-white sm:w-auto">
+                Sign in
+              </Button>
+            </Link>
+          </div>
+
+          <div className="mt-8 grid gap-3 text-sm text-zinc-300 sm:grid-cols-3">
+            <div className="flex items-center gap-2"><Hash className="h-4 w-4 text-indigo-300" /> Channels</div>
+            <div className="flex items-center gap-2"><Mic className="h-4 w-4 text-emerald-300" /> Voice rooms</div>
+            <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-rose-300" /> Moderation</div>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-white/10 bg-[#111214] p-3 shadow-2xl">
+          <div className="flex h-[520px] overflow-hidden rounded-2xl border border-white/10 bg-[var(--nexus-main)]">
+            <div className="hidden w-[72px] shrink-0 bg-[var(--nexus-rail)] p-3 md:block">
+              <div className="mb-3 h-12 w-12 rounded-2xl bg-indigo-500" />
+              <div className="space-y-3">
+                <div className="h-12 w-12 rounded-full bg-white/10" />
+                <div className="h-12 w-12 rounded-full bg-white/10" />
+                <div className="h-12 w-12 rounded-full bg-white/10" />
+              </div>
+            </div>
+            <div className="hidden w-56 shrink-0 border-r border-white/10 bg-[var(--nexus-sidebar)] p-3 md:block">
+              <div className="mb-5 h-5 w-32 rounded bg-white/10" />
+              {["general", "design", "voice-lounge", "standup"].map((item, index) => (
+                <div key={item} className={cn("mb-2 flex items-center gap-2 rounded-lg px-2 py-2", index === 0 ? "bg-white/10" : "")}>
+                  {index === 2 ? <Mic className="h-4 w-4 text-zinc-400" /> : <Hash className="h-4 w-4 text-zinc-400" />}
+                  <span className="text-sm text-zinc-300">{item}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex h-12 items-center border-b border-white/10 px-4">
+                <Hash className="mr-2 h-4 w-4 text-zinc-400" />
+                <span className="text-sm font-semibold">general</span>
+              </div>
+              <div className="flex-1 space-y-5 p-5">
+                {[0, 1, 2].map((item) => (
+                  <div key={item} className="flex gap-3">
+                    <div className="h-10 w-10 rounded-full bg-white/10" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-32 rounded bg-white/10" />
+                      <div className="h-4 w-full max-w-md rounded bg-white/[0.07]" />
+                      <div className="h-4 w-2/3 rounded bg-white/[0.07]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="p-4">
+                <div className="flex h-12 items-center gap-2 rounded-xl bg-[var(--nexus-surface)] px-3">
+                  <MessageCircle className="h-5 w-5 text-zinc-400" />
+                  <div className="h-4 flex-1 rounded bg-white/10" />
+                  <Video className="h-5 w-5 text-indigo-300" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

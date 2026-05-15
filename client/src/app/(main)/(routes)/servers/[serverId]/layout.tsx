@@ -14,7 +14,7 @@ const ServerLayout = async ({
   params,
 }: {
   children: React.ReactNode;
-  params: { serverId: string };
+  params: Promise<{ serverId: string }>;
 }) => {
   const resolvedParams = await params;
   const { userId } = await auth();

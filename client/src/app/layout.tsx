@@ -13,7 +13,7 @@ import { QueryProvider } from "@/components/providers/query-provider";
 import { cn } from "@/lib/utils";
 import { SocketProvider } from "@/components/providers/socket-provider";
 import { PresenceProvider } from "@/components/providers/presence-provider";
-import { WebRTCProvider } from "@/components/providers/webrtc-provider";
+// import { WebRTCProvider } from "@/components/providers/webrtc-provider";
 import { WebRTCErrorNotice } from "@/components/webrtc-error-notice";
 import { Toaster } from "sonner";
 
@@ -51,7 +51,6 @@ export default function RootLayout({
             <SocketProvider>
               {/* QueryProvider cho React Query (TanStack Query) */}
               <PresenceProvider>
-                <WebRTCProvider>
                   <QueryProvider>
                     {/* ModalProvider đảm bảo modal chỉ render ở phía client */}
                     <ModalProvider />
@@ -61,7 +60,6 @@ export default function RootLayout({
                     <WebRTCErrorNotice />
                     <Toaster richColors position="top-right" />
                   </QueryProvider>
-                </WebRTCProvider>
               </PresenceProvider>
             </SocketProvider>
           </ThemeProvider>
