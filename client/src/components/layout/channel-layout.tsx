@@ -16,14 +16,14 @@ export const ChannelLayout = ({
   const { isMemberSidebarOpen } = useChatLayoutStore();
 
   return (
-    <div className="h-full flex">
-      <div className="hidden md:flex h-full w-60 flex-col shrink-0">{left}</div>
+    <div className="flex h-full min-w-0 overflow-hidden">
+      <div className="hidden h-full w-60 shrink-0 flex-col md:flex">{left}</div>
 
-      <div className="flex-1 h-full">{main}</div>
+      <div className="h-full min-w-0 flex-1">{main}</div>
 
       <div
         className={cn(
-          "hidden md:block h-full overflow-hidden transition-all duration-300 ease-in-out bg-gray-200 dark:bg-[#2B2D31]",
+          "hidden h-full overflow-hidden bg-gray-200 transition-all duration-300 ease-in-out dark:bg-[var(--nexus-sidebar)] md:block",
           isMemberSidebarOpen ? "w-60" : "w-0"
         )}
       >

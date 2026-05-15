@@ -10,18 +10,18 @@ import {
 
 export const ChannelLayoutSkeleton = () => {
   return (
-    <div className="h-full flex">
-      <div className="hidden md:flex h-full w-60 flex-col shrink-0">
+    <div className="flex h-full min-w-0 overflow-hidden">
+      <div className="hidden h-full w-60 shrink-0 flex-col md:flex">
         <ServerSidebarSkeleton />
       </div>
 
-      <div className="flex-1 h-full flex flex-col">
+      <div className="flex h-full min-w-0 flex-1 flex-col">
         <ChatHeaderSkeleton />
         <ChatMessagesSkeleton />
         <ChatInputSkeleton />
       </div>
 
-      <div className="hidden md:block h-full w-60 bg-gray-200 dark:bg-[#2B2D31]">
+      <div className="hidden h-full w-60 bg-gray-200 dark:bg-[var(--nexus-sidebar)] md:block">
         <MemberSidebarSkeleton />
       </div>
     </div>

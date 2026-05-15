@@ -11,9 +11,9 @@ type Props = {
  */
 export const ServerSkeleton = ({ count = 3 }: Props) => {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex items-center mx-3">
+        <div key={i} className="mx-3 flex items-center">
           <Skeleton className="h-12 w-12 rounded-full" />
         </div>
       ))}
