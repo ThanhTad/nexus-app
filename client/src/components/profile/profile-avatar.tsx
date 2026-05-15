@@ -42,17 +42,17 @@ export const ProfileAvatar = ({ imageUrl, fallback }: ProfileAvatarProps) => {
   };
 
   return (
-    <div className="relative group w-32 h-32">
-      <Avatar className="w-32 h-32">
+    <div className="group relative h-32 w-32">
+      <Avatar className="h-32 w-32 ring-4 ring-white shadow-lg dark:ring-[#111214]">
         <AvatarImage src={previewUrl || imageUrl} />
         <AvatarFallback className="text-4xl">{fallback}</AvatarFallback>
       </Avatar>
       <div
-        className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+        className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/50 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100"
         onClick={() => fileInputRef.current?.click()}
       >
         {isUploading ? (
-          <Loader2 className="h-8 w-8 text-white animate-spin" />
+          <Loader2 className="h-8 w-8 animate-spin text-white" />
         ) : (
           <Upload className="h-8 w-8 text-white" />
         )}

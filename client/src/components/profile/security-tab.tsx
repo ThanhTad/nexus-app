@@ -77,7 +77,7 @@ export const SecurityTab = () => {
   return (
     <div className="space-y-6">
       {hasPassword && (
-        <Card>
+        <Card className="border-zinc-200 bg-zinc-100/70 shadow-none dark:border-white/10 dark:bg-[#232428]">
           <CardHeader>
             <CardTitle>Đổi mật khẩu</CardTitle>
           </CardHeader>
@@ -94,7 +94,7 @@ export const SecurityTab = () => {
                     <FormItem>
                       <FormLabel>Mật khẩu hiện tại</FormLabel>
                       <FormControl>
-                        <Input type="password" {...field} />
+                        <Input type="password" className="border-none bg-white text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-400/50 dark:bg-[#111214] dark:text-zinc-100" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -107,14 +107,14 @@ export const SecurityTab = () => {
                     <FormItem>
                       <FormLabel>Mật khẩu mới</FormLabel>
                       <FormControl>
-                        <Input type="password" {...field} />
+                        <Input type="password" className="border-none bg-white text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-400/50 dark:bg-[#111214] dark:text-zinc-100" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
                 <div className="flex justify-end">
-                  <Button type="submit" disabled={form.formState.isSubmitting}>
+                  <Button type="submit" disabled={form.formState.isSubmitting} className="bg-indigo-600 text-white hover:bg-indigo-500">
                     {form.formState.isSubmitting
                       ? "Đang đổi..."
                       : "Đổi mật khẩu"}
@@ -126,17 +126,17 @@ export const SecurityTab = () => {
         </Card>
       )}
 
-      <Card>
+      <Card className="border-zinc-200 bg-zinc-100/70 shadow-none dark:border-white/10 dark:bg-[#232428]">
         <CardHeader>
           <CardTitle>Quản lý Email</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {user.emailAddresses.map((email) => (
-            <div key={email.id} className="flex items-center justify-between">
+            <div key={email.id} className="flex items-center justify-between rounded-lg bg-white p-3 dark:bg-[#111214]">
               <div>
                 <p>{email.emailAddress}</p>
                 {user.primaryEmailAddressId === email.id && (
-                  <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-xs text-emerald-600 dark:text-emerald-400">
                     Primary
                   </span>
                 )}

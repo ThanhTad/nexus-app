@@ -37,7 +37,7 @@ export const DangerZoneTab = () => {
   };
 
   return (
-    <Card className="border-rose-500">
+    <Card className="border-rose-500/40 bg-rose-500/5 shadow-none">
       <CardHeader>
         <CardTitle className="text-rose-500">Vùng nguy hiểm</CardTitle>
         <CardDescription>
@@ -46,7 +46,7 @@ export const DangerZoneTab = () => {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4 rounded-lg bg-white p-4 dark:bg-[#111214]">
           <div>
             <p className="font-semibold">Xóa tài khoản</p>
             <p className="text-sm text-muted-foreground">

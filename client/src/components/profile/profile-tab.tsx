@@ -37,7 +37,7 @@ export const ProfileTab = ({ user }: { user: SimpleUser }) => {
   const fallback = (user.firstName?.[0] ?? "") + (user.lastName?.[0] ?? "");
 
   return (
-    <Card>
+    <Card className="border-zinc-200 bg-zinc-100/70 shadow-none dark:border-white/10 dark:bg-[#232428]">
       <CardHeader>
         <CardTitle>Thông tin cá nhân</CardTitle>
       </CardHeader>
@@ -54,6 +54,7 @@ export const ProfileTab = ({ user }: { user: SimpleUser }) => {
                 id="firstName"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
+                className="border-none bg-white text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-400/50 dark:bg-[#111214] dark:text-zinc-100"
               />
             </div>
             <div className="space-y-2">
@@ -62,12 +63,13 @@ export const ProfileTab = ({ user }: { user: SimpleUser }) => {
                 id="lastName"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
+                className="border-none bg-white text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-400/50 dark:bg-[#111214] dark:text-zinc-100"
               />
             </div>
           </div>
 
           <div className="flex justify-end">
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting} className="bg-indigo-600 text-white hover:bg-indigo-500">
               {isSubmitting ? "Đang lưu..." : "Lưu thay đổi"}
             </Button>
           </div>
