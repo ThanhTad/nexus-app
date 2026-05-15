@@ -1,19 +1,16 @@
 // =======================================================================
-// CLIENT-SIDE API CALLS (Dành cho Client Components - thường là mutations)
+// CLIENT-SIDE API CALLS
 // =======================================================================
 
 import { MemberRole, Server } from "@/types";
 import { AxiosInstance } from "axios";
-
-// Các hàm này nhận một instance `apiClient` từ hook `useApiClient`
-// để chúng có thể được gọi bên trong các Client Component.
 
 /**
  * [CLIENT] Tạo một server mới.
  */
 export const createServer = async (
   apiClient: AxiosInstance,
-  data: { name: string; imageUrl: string }
+  data: { name: string; imageUrl: string },
 ): Promise<Server> => {
   const response = await apiClient.post<Server>("/api/servers", data);
   return response.data;
@@ -24,10 +21,10 @@ export const createServer = async (
  */
 export const refreshInviteCode = async (
   apiClient: AxiosInstance,
-  serverId: string
+  serverId: string,
 ): Promise<Server> => {
   const response = await apiClient.patch<Server>(
-    `/api/servers/${serverId}/invite-code`
+    `/api/servers/${serverId}/invite-code`,
   );
   return response.data;
 };
@@ -37,10 +34,10 @@ export const refreshInviteCode = async (
  */
 export const joinServer = async (
   apiClient: AxiosInstance,
-  inviteCode: string
+  inviteCode: string,
 ): Promise<Server> => {
   const response = await apiClient.post<Server>(
-    `/api/servers/join/${inviteCode}`
+    `/api/servers/join/${inviteCode}`,
   );
   return response.data;
 };
@@ -50,7 +47,7 @@ export const joinServer = async (
  * Được thiết kế để dùng với `useApiClient` hook.
  */
 export const getMyServers = async (
-  apiClient: AxiosInstance
+  apiClient: AxiosInstance,
 ): Promise<Server[]> => {
   const response = await apiClient.get<Server[]>("/api/servers");
   return response.data;
@@ -69,7 +66,7 @@ export const changeMemberRole = async (
   apiClient: AxiosInstance,
   serverId: string,
   memberId: string,
-  role: MemberRole
+  role: MemberRole,
 ): Promise<Server> => {
   const url = `/api/servers/${serverId}/members/${memberId}?role=${role}`;
 
@@ -89,13 +86,50 @@ export const changeMemberRole = async (
 export const kickMember = async (
   apiClient: AxiosInstance,
   serverId: string,
-  memberId: string
+  memberId: string,
 ): Promise<Server> => {
-  // Xây dựng URL
   const url = `/api/servers/${serverId}/members/${memberId}`;
 
-  // Gửi request DELETE
   const response = await apiClient.delete<Server>(url);
 
+  return response.data;
+};
+
+/**
+ * [CLIENT] Cập nhật thông tin server.
+ */
+export const updateServer = async (
+  apiClient: AxiosInstance,
+  serverId: string,
+  data: { name: string; imageUrl: string },
+): Promise<Server> => {
+  const response = await apiClient.patch<Server>(
+    `/api/servers/${serverId}`,
+    data,
+  );
+  return response.data;
+};
+
+/**
+ * [CLIENT] Rời khỏi server.
+ */
+export const leaveServer = async (
+  apiClient: AxiosInstance,
+  serverId: string,
+): Promise<Server> => {
+  const response = await apiClient.patch<Server>(
+    `/api/servers/${serverId}/leave`,
+  );
+  return response.data;
+};
+
+/**
+ * [CLIENT] Xóa server.
+ */
+export const deleteServer = async (
+  apiClient: AxiosInstance,
+  serverId: string,
+): Promise<Server> => {
+  const response = await apiClient.delete<Server>(`/api/servers/${serverId}`);
   return response.data;
 };

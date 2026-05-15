@@ -1,55 +1,26 @@
-import { serverApi } from "@/lib/axios";
 import { ConversationWithProfiles } from "@/types";
-import { auth } from "@clerk/nextjs/server";
-import axios from "axios";
+import { serverFetch } from "./fetcher";
+import { cache } from "react";
 
 export const getAllConversationsSC = async (): Promise<
   ConversationWithProfiles[]
 > => {
-  const { getToken } = await auth();
-  const token = await getToken();
-
-  if (!token) {
-    return []; // Trả về mảng rỗng nếu không có token
-  }
-
-  try {
-    const response = await serverApi.get<ConversationWithProfiles[]>(
-      "api/conversations",
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
-    return response.data;
-  } catch (error) {
-    console.error("Failed to fetch conversations:", error);
-    return []; // Trả về mảng rỗng nếu có lỗi
-  }
+  const data = await serverFetch<ConversationWithProfiles[]>(
+    "/api/conversations",
+    {
+      next: { tags: ["my-conversations"] },
+    },
+  );
+  return data || [];
 };
 
-export const getConversationByIdSC = async (
-  conversationId: string
-): Promise<ConversationWithProfiles | null> => {
-  const { getToken } = await auth();
-  const token = await getToken();
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const response = await serverApi.get<ConversationWithProfiles>(
-      `api/conversations/${conversationId}`,
+export const getConversationByIdSC = cache(
+  async (conversationId: string): Promise<ConversationWithProfiles | null> => {
+    return serverFetch<ConversationWithProfiles>(
+      `/api/conversations/${conversationId}`,
       {
-        headers: { Authorization: `Bearer ${token}` },
-      }
+        next: { tags: [`conversation-${conversationId}`] },
+      },
     );
-    return response.data;
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) {
-      return null; // Trả về null nếu không tìm thấy hoặc không có quyền
-    }
-    console.error("Failed to fetch conversation details:", error);
-    return null;
-  }
-};
+  },
+);

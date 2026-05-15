@@ -43,4 +43,9 @@ export const SOCKET_EVENTS = {
 
   getServerVoiceStates: "get-server-voice-states",
   serverVoiceStates: "server-voice-states",
+  serverVoiceUpdate: "server-voice-update",
+
+  getInitialPresence: "getInitialPresence",
+  initialOnlineUsers: "initialOnlineUsers",
+  userStatusChange: "user_status_change"
 };
