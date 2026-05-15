@@ -1,28 +1,33 @@
-# docker-compose.yml
+version: '3.9'
+
 services:
-  # Database chính của ứng dụng
   postgres:
-    image: postgres:15
+    image: postgres:15-alpine
     container_name: nexus_postgres
     environment:
       POSTGRES_USER: nexus_admin
       POSTGRES_PASSWORD: nexus_123456
       POSTGRES_DB: nexus_db
     ports:
-      - "5432:5432" # Ánh xạ port của máy host vào container
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus_admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  # Caching và lưu trữ trạng thái real-time
   redis:
-    image: redis:7
+    image: redis:7-alpine
     container_name: nexus_redis
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     restart: unless-stopped
+    command: redis-server --appendonly yes
 
 volumes:
   postgres_data:

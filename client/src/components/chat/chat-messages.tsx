@@ -2,11 +2,12 @@
 
 import { useChatSocket } from "@/hooks/use-chat-socket";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { useInView } from "react-intersection-observer";
 import { useApiClient } from "@/hooks/use-api-client";
 import { FIVE_MINUTES_IN_MS, QUERY_KEYS, SOCKET_EVENTS } from "@/lib/constants";
+import { DirectMessage, MessageWithMemberWithProfile } from "@/types";
 
 import { ChatItem } from "./chat-item";
 import { ChatWelcome } from "./chat-welcome";
@@ -16,12 +17,19 @@ interface ChatMessagesProps {
   chatId: string;
   channelName: string;
   type: "channel" | "conversation";
+  currentProfileId?: string;
 }
+
+type ChatMessage = MessageWithMemberWithProfile | DirectMessage;
+
+const getMessageProfileId = (message: ChatMessage) =>
+  "member" in message ? message.member.profileId : message.profileId;
 
 export const ChatMessages = ({
   chatId,
   channelName,
   type,
+  currentProfileId,
 }: ChatMessagesProps) => {
   const apiClient = useApiClient();
   const queryKey = QUERY_KEYS.chatMessages(chatId);
@@ -39,6 +47,7 @@ export const ChatMessages = ({
 
   const { ref: loadMoreRef, inView } = useInView();
   const containerRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, status } =
     useInfiniteQuery({
@@ -47,8 +56,12 @@ export const ChatMessages = ({
         const url =
           type === "channel"
             ? `/api/channels/${chatId}/messages`
-            : `/api/conversations/${chatId}/messages`;
-        const res = await apiClient.get(url, { params: { cursor: pageParam } });
+            : "/api/direct-messages";
+        const params =
+          type === "channel"
+            ? { cursor: pageParam }
+            : { conversationId: chatId, cursor: pageParam };
+        const res = await apiClient.get(url, { params });
         return res.data;
       },
       getNextPageParam: (lastPage) => lastPage?.nextCursor,
@@ -60,7 +73,7 @@ export const ChatMessages = ({
     return data.pages
       .slice()
       .reverse()
-      .flatMap((page) => page.items.slice().reverse());
+      .flatMap((page) => (page.items as ChatMessage[]).slice().reverse());
   }, [data]);
 
   const { isUserAtBottom, isInitialLoad, setIsInitialLoad } = useChatScroll({
@@ -74,30 +87,26 @@ export const ChatMessages = ({
     }
   }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  useEffect(() => {
-    if (!containerRef.current) return;
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container || allMessages.length === 0) return;
 
-    if (isInitialLoad && allMessages.length > 0) {
+    if (isInitialLoad) {
       setIsInitialLoad(false);
-      setTimeout(() => {
-        containerRef.current?.scrollTo({
-          top: containerRef.current.scrollHeight,
-          behavior: "auto",
-        });
-      });
-    } else if (isUserAtBottom && allMessages.length > 0) {
-      setTimeout(() => {
-        containerRef.current?.scrollTo({
-          top: containerRef.current.scrollHeight,
-          behavior: "smooth",
-        });
+      container.scrollTop = container.scrollHeight;
+      return;
+    }
+
+    if (isUserAtBottom) {
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
       });
     }
   }, [allMessages.length, isUserAtBottom, isInitialLoad, setIsInitialLoad]);
 
   if (status === "pending") {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div className="flex flex-1 items-center justify-center bg-white dark:bg-[var(--nexus-main)]">
         <Loader2 className="h-8 w-8 animate-spin text-zinc-500" />
       </div>
     );
@@ -105,7 +114,7 @@ export const ChatMessages = ({
 
   if (status === "error") {
     return (
-      <div className="flex-1 flex items-center justify-center text-red-500">
+      <div className="flex flex-1 items-center justify-center bg-white text-red-500 dark:bg-[var(--nexus-main)]">
         Đã có lỗi khi tải tin nhắn
       </div>
     );
@@ -114,7 +123,7 @@ export const ChatMessages = ({
   return (
     <div
       ref={containerRef}
-      className="flex-1 flex flex-col py-4 overflow-y-auto scrollbar-thin"
+      className="flex flex-1 flex-col overflow-y-auto bg-white py-3 scrollbar-thin dark:bg-[var(--nexus-main)]"
     >
       {/* Welcome */}
       {!hasNextPage && allMessages.length === 0 && (
@@ -125,7 +134,7 @@ export const ChatMessages = ({
 
       {/* Load more */}
       {hasNextPage && (
-        <div ref={loadMoreRef} className="flex justify-center py-2">
+        <div ref={loadMoreRef} className="flex justify-center py-3">
           {isFetchingNextPage && (
             <Loader2 className="h-6 w-6 text-zinc-500 animate-spin" />
           )}
@@ -133,25 +142,29 @@ export const ChatMessages = ({
       )}
 
       {/* Messages - Flexbox with gap */}
-      <div className="flex flex-col px-4">
+      <div className="flex flex-col">
         {allMessages.map((message, index) => {
           const previousMessage = index > 0 ? allMessages[index - 1] : null;
 
           const isFirstInGroup =
             !previousMessage ||
-            previousMessage.member.id !== message.member.id ||
+            getMessageProfileId(previousMessage) !==
+            getMessageProfileId(message) ||
             new Date(message.createdAt).getTime() -
-              new Date(previousMessage.createdAt).getTime() >
-              FIVE_MINUTES_IN_MS;
+            new Date(previousMessage.createdAt).getTime() >
+            FIVE_MINUTES_IN_MS;
 
           return (
             <ChatItem
               key={message.id}
               message={message}
               isFirstInGroup={isFirstInGroup}
+              type={type}
+              currentProfileId={currentProfileId}
             />
           );
         })}
+        <div ref={bottomRef} />
       </div>
     </div>
   );

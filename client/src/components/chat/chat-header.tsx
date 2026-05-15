@@ -1,7 +1,7 @@
 // client/src/components/chat/chat-header.tsx
 "use client";
 
-import { Hash, MessageSquare, Users } from "lucide-react";
+import { Hash, MessageSquare, Mic, Users, Video } from "lucide-react";
 import { MobileToggle } from "@/components/mobile-toggle";
 import { UserAvatar } from "../user-avatar";
 import { ChannelType, FullServer, Profile } from "@/types";
@@ -36,37 +36,50 @@ export const ChatHeader = (props: ChatHeaderProps) => {
     (props.channelType === ChannelType.AUDIO ||
       props.channelType === ChannelType.VIDEO);
 
+  const ChannelIcon =
+    props.type === "channel" && props.channelType === ChannelType.AUDIO
+      ? Mic
+      : props.type === "channel" && props.channelType === ChannelType.VIDEO
+        ? Video
+        : Hash;
+
   return (
-    <div className="text-md font-semibold px-3 flex items-center h-12 border-neutral-200 dark:border-neutral-800 border-b-2">
+    <div className="flex h-12 shrink-0 items-center border-b border-zinc-300/70 bg-white/80 px-3 text-sm font-semibold text-zinc-900 shadow-[0_1px_0_rgb(0_0_0/0.02)] backdrop-blur dark:border-white/10 dark:bg-[var(--nexus-main)]/95 dark:text-zinc-100">
       {/* MobileToggle chỉ hiển thị khi là channel */}
       {type === "channel" && (
         <MobileToggle server={props.server} profile={props.profile} />
       )}
 
       {type === "channel" && (
-        <Hash className="w-5 h-5 text-zinc-500 dark:text-zinc-400 mr-2" />
+        <div className="mr-2 flex h-7 w-7 items-center justify-center rounded-md bg-zinc-200/70 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400">
+          <ChannelIcon className="h-4 w-4" />
+        </div>
       )}
 
       {/* Avatar chỉ hiển thị khi là conversation */}
       {type === "conversation" && (
         <UserAvatar
           src={props.imageUrl}
-          className="h-8 w-8 md:h-8 md:w-8 mr-2"
+          className="mr-2 h-8 w-8 md:h-8 md:w-8"
         />
       )}
 
-      <p className="font-semibold text-md text-black dark:text-white">{name}</p>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+          {type === "channel" ? name : name}
+        </p>
+      </div>
 
-      <div className="ml-auto flex items-center">
+      <div className="ml-auto flex items-center gap-1.5">
         {/* THÊM MỚI: Nút toggle chat sidebar cho kênh voice/video */}
         {isVoiceOrVideo && (
           <ActionTooltip label="Toggle Chat" side="left">
             <button
               aria-label="Toggle chat sidebar"
               onClick={toggleChatSidebar}
-              className="p-1 hover:bg-zinc-700/10 dark:hover:bg-zinc-700/50 rounded-md transition mr-2"
+              className="rounded-md p-2 transition hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 dark:hover:bg-white/10"
             >
-              <MessageSquare className="h-5 w-5 text-zinc-500 dark:text-zinc-400" />
+              <MessageSquare className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
             </button>
           </ActionTooltip>
         )}
@@ -76,9 +89,9 @@ export const ChatHeader = (props: ChatHeaderProps) => {
           <button
             aria-label="Toggle member list"
             onClick={toggleMemberSidebar}
-            className="p-1 hover:bg-zinc-700/10 dark:hover:bg-zinc-700/50 rounded-md transition mr-2"
+            className="rounded-md p-2 transition hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 dark:hover:bg-white/10"
           >
-            <Users className="h-5 w-5 text-zinc-500 dark:text-zinc-400" />
+            <Users className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
           </button>
         )}
         <SocketIndicator />
