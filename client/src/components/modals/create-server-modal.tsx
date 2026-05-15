@@ -27,6 +27,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApiClient } from "@/hooks/use-api-client";
 import { createServer } from "@/lib/api/client/servers";
 import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
 
 // Zod schema để validate form
 const formSchema = z.object({
@@ -35,6 +37,7 @@ const formSchema = z.object({
 });
 
 export const CreateServerModal = () => {
+  const [isImageUploading, setIsImageUploading] = useState(false);
   // Lấy trạng thái và hàm từ store
   const { isOpen, onClose, type } = useModalStore();
 
@@ -65,6 +68,7 @@ export const CreateServerModal = () => {
       queryClient.invalidateQueries({ queryKey: ["servers"] });
 
       form.reset();
+      setIsImageUploading(false);
       onClose();
       toast.success(`Server "${newServer.name}" created successfully!`);
     },
@@ -76,26 +80,22 @@ export const CreateServerModal = () => {
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    console.log("Submitting form with values:", values);
     mutate(values);
   };
 
   const handleClose = () => {
     form.reset();
+    setIsImageUploading(false);
     onClose();
   };
 
   return (
     <Dialog open={isModalOpen} onOpenChange={handleClose}>
       <DialogContent
-        className="
-    p-0 overflow-hidden animate-fade-in-up rounded-2xl shadow-2xl
-    bg-white text-zinc-900
-    dark:bg-gradient-to-br dark:from-zinc-900 dark:via-zinc-950 dark:to-black dark:text-zinc-100
-  "
+        className="overflow-hidden rounded-2xl border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl dark:border-white/10 dark:bg-[#1f2125] dark:text-zinc-100"
       >
-        <DialogHeader className="pt-8 px-6 border-b border-zinc-200 dark:border-zinc-800">
-          <DialogTitle className="text-2xl text-center font-bold text-indigo-600 dark:text-indigo-400">
+        <DialogHeader className="border-b border-zinc-200 px-6 py-6 text-center dark:border-white/10">
+          <DialogTitle className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
             Customize your server
           </DialogTitle>
           <DialogDescription className="text-center text-zinc-500 dark:text-zinc-400">
@@ -106,7 +106,7 @@ export const CreateServerModal = () => {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <div className="space-y-8 px-6">
+            <div className="space-y-7 px-6">
               <div className="flex items-center justify-center text-center">
                 <FormField
                   control={form.control}
@@ -121,10 +121,8 @@ export const CreateServerModal = () => {
                         <FileUpload
                           endpoint="serverImage"
                           value={field.value}
-                          onChange={(url) => {
-                            console.log("Image URL changed:", url);
-                            field.onChange(url);
-                          }}
+                          onChange={field.onChange}
+                          onUploadStateChange={setIsImageUploading}
                         />
                       </FormControl>
                       <FormMessage />
@@ -138,17 +136,13 @@ export const CreateServerModal = () => {
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="uppercase text-xs font-bold text-zinc-500 dark:text-zinc-400">
+                    <FormLabel className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                       Server name
                     </FormLabel>
                     <FormControl>
                       <Input
                         disabled={isPending}
-                        className="
-                    bg-zinc-50 text-zinc-900 border-0 
-                    focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-0
-                    dark:bg-zinc-800 dark:text-zinc-100
-                  "
+                        className="border-none bg-zinc-200/80 text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-400/50 focus-visible:ring-offset-0 dark:bg-[#111214] dark:text-zinc-100"
                         placeholder="Enter server name"
                         {...field}
                       />
@@ -160,21 +154,24 @@ export const CreateServerModal = () => {
             </div>
 
             <DialogFooter
-              className="
-          px-6 py-4 border-t border-zinc-200 dark:border-zinc-800
-          bg-zinc-50 dark:bg-zinc-900
-        "
+              className="border-t border-zinc-200 bg-zinc-50 px-6 py-4 dark:border-white/10 dark:bg-[#18191c]"
             >
               <Button
                 type="submit"
                 variant="default"
-                disabled={isPending}
-                className="
-            bg-indigo-600 hover:bg-indigo-700 text-white
-            dark:bg-indigo-500 dark:hover:bg-indigo-600
-          "
+                disabled={isPending || isImageUploading}
+                className="bg-indigo-600 text-white hover:bg-indigo-500"
               >
-                Create
+                {isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Creating
+                  </>
+                ) : isImageUploading ? (
+                  "Uploading image"
+                ) : (
+                  "Create"
+                )}
               </Button>
             </DialogFooter>
           </form>

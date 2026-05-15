@@ -84,12 +84,12 @@ export const MessageFileModal = () => {
 
   return (
     <Dialog open={isModalOpen} onOpenChange={handleClose}>
-      <DialogContent className="bg-white text-black p-0 overflow-hidden">
-        <DialogHeader className="pt-8 px-6">
-          <DialogTitle className="text-2xl text-center font-bold">
+      <DialogContent className="overflow-hidden border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl dark:border-white/10 dark:bg-[#1f2125] dark:text-zinc-100">
+        <DialogHeader className="border-b border-zinc-200 px-6 py-6 dark:border-white/10">
+          <DialogTitle className="text-xl font-bold">
             Add an attachment
           </DialogTitle>
-          <DialogDescription className="text-center text-zinc-500">
+          <DialogDescription className="text-zinc-500 dark:text-zinc-400">
             Send a file to #{channel.name}
           </DialogDescription>
         </DialogHeader>
@@ -118,8 +118,8 @@ export const MessageFileModal = () => {
                 />
               </div>
             </div>
-            <DialogFooter className="bg-gray-100 px-6 py-4">
-              <Button variant="default" disabled={isLoading}>
+            <DialogFooter className="border-t border-zinc-200 bg-zinc-50 px-6 py-4 dark:border-white/10 dark:bg-[#18191c]">
+              <Button variant="default" disabled={isLoading} className="bg-indigo-600 text-white hover:bg-indigo-500">
                 Send
               </Button>
             </DialogFooter>

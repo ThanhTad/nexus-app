@@ -64,24 +64,24 @@ export const InviteModal = () => {
 
   return (
     <Dialog open={isModalOpen} onOpenChange={onClose}>
-      <DialogContent className="bg-white text-black p-0 overflow-hidden">
-        <DialogHeader className="pt-8 px-6">
-          <DialogTitle className="text-2xl text-center font-bold">
+      <DialogContent className="overflow-hidden border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl dark:border-white/10 dark:bg-[#1f2125] dark:text-zinc-100">
+        <DialogHeader className="border-b border-zinc-200 px-6 py-6 dark:border-white/10">
+          <DialogTitle className="text-xl font-bold">
             Invite Friends
           </DialogTitle>
         </DialogHeader>
         <div className="p-6">
-          <Label className="uppercase text-xs font-bold text-zinc-500 dark:text-secondary/70">
+          <Label className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             Server invite link
           </Label>
-          <div className="flex items-center mt-2 gap-x-2">
+          <div className="mt-2 flex items-center gap-x-2">
             <Input
               disabled={isLoading}
-              className="bg-zinc-300/50 border-0 focus-visible:ring-0 text-black focus-visible:ring-offset-0"
+              className="border-none bg-zinc-200/80 text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-400/50 focus-visible:ring-offset-0 dark:bg-[#111214] dark:text-zinc-100"
               value={inviteUrl}
               readOnly
             />
-            <Button disabled={isLoading} onClick={onCopy} size="icon">
+            <Button disabled={isLoading} onClick={onCopy} size="icon" className="bg-indigo-600 text-white hover:bg-indigo-500">
               {copied ? (
                 <Check className="w-4 h-4 text-emerald-500" />
               ) : (
@@ -94,7 +94,7 @@ export const InviteModal = () => {
             disabled={isLoading}
             variant="link"
             size="sm"
-            className="text-xs text-zinc-500 mt-4"
+            className="mt-4 px-0 text-xs text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
           >
             Generate a new link
             <RefreshCw className="w-4 h-4 ml-2" />

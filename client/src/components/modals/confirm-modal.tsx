@@ -52,9 +52,9 @@ export const ConfirmModal = () => {
 
   return (
     <Dialog open={isModalOpen} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent className="border-zinc-200 bg-white text-zinc-900 dark:border-white/10 dark:bg-[#1f2125] dark:text-zinc-100">
         <DialogHeader>
-          <DialogTitle>{content.title}</DialogTitle>
+          <DialogTitle className="text-xl">{content.title}</DialogTitle>
           <DialogDescription>{content.description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>

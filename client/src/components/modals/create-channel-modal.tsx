@@ -30,6 +30,7 @@ import { createChannel } from "@/lib/api/client/channels";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useMutation } from "@tanstack/react-query";
+import { Hash, Mic, Video } from "lucide-react";
 
 const formSchema = z.object({
   name: z
@@ -93,30 +94,36 @@ export const CreateChannelModal = () => {
     onClose();
   };
 
+  const channelOptions = [
+    { value: ChannelType.TEXT, label: "Text", description: "Messages, files and threads", icon: Hash },
+    { value: ChannelType.AUDIO, label: "Voice", description: "Low-latency voice rooms", icon: Mic },
+    { value: ChannelType.VIDEO, label: "Video", description: "Camera and screen sessions", icon: Video },
+  ];
+
   return (
     <Dialog open={isModalOpen} onOpenChange={handleClose}>
-      <DialogContent className="bg-white text-black p-0 overflow-hidden">
-        <DialogHeader className="pt-8 px-6">
-          <DialogTitle className="text-2xl text-center font-bold">
+      <DialogContent className="overflow-hidden border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl dark:border-white/10 dark:bg-[#1f2125] dark:text-zinc-100">
+        <DialogHeader className="border-b border-zinc-200 px-6 py-6 text-left dark:border-white/10">
+          <DialogTitle className="text-xl font-bold">
             Create Channel
           </DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <div className="space-y-8 px-6">
+            <div className="space-y-6 px-6">
               {/* Ô nhập tên kênh */}
               <FormField
                 control={form.control}
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="uppercase text-xs font-bold text-zinc-500 dark:text-secondary/70">
+                    <FormLabel className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                       Channel name
                     </FormLabel>
                     <FormControl>
                       <Input
                         disabled={isPending}
-                        className="bg-zinc-300/50 border-0 focus-visible:ring-0 text-black focus-visible:ring-offset-0"
+                        className="border-none bg-zinc-200/80 text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-400/50 focus-visible:ring-offset-0 dark:bg-[#111214] dark:text-zinc-100"
                         placeholder="Enter channel name"
                         {...field}
                       />
@@ -132,57 +139,38 @@ export const CreateChannelModal = () => {
                 name="type"
                 render={({ field }) => (
                   <FormItem className="space-y-3">
-                    <FormLabel className="uppercase text-xs font-bold text-zinc-500 dark:text-secondary/70">
+                    <FormLabel className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                       Channel Type
                     </FormLabel>
                     <FormControl>
                       <RadioGroup
                         onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="flex flex-col space-y-1"
+                        value={field.value}
+                        className="grid gap-2"
                       >
-                        <FormItem className="flex items-center space-x-3 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem
-                              id="channel-type-text"
-                              value={ChannelType.TEXT}
-                            />
-                          </FormControl>
-                          <FormLabel
-                            htmlFor="channel-type-text"
-                            className="font-normal"
-                          >
-                            Text
-                          </FormLabel>
-                        </FormItem>
-                        <FormItem className="flex items-center space-x-3 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem
-                              id="channel-type-audio"
-                              value={ChannelType.AUDIO}
-                            />
-                          </FormControl>
-                          <FormLabel
-                            htmlFor="channel-type-audio"
-                            className="font-normal"
-                          >
-                            Voice
-                          </FormLabel>
-                        </FormItem>
-                        <FormItem className="flex items-center space-x-3 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem
-                              id="channel-type-video"
-                              value={ChannelType.VIDEO}
-                            />
-                          </FormControl>
-                          <FormLabel
-                            htmlFor="channel-type-video"
-                            className="font-normal"
-                          >
-                            Video
-                          </FormLabel>
-                        </FormItem>
+                        {channelOptions.map((option) => {
+                          const Icon = option.icon;
+                          const id = `channel-type-${option.value.toLowerCase()}`;
+                          return (
+                            <FormItem key={option.value}>
+                              <FormControl>
+                                <RadioGroupItem id={id} value={option.value} className="peer sr-only" />
+                              </FormControl>
+                              <FormLabel
+                                htmlFor={id}
+                                className="flex cursor-pointer items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-100/70 p-3 transition hover:bg-zinc-200/80 peer-data-[state=checked]:border-indigo-500 peer-data-[state=checked]:bg-indigo-500/10 dark:border-white/10 dark:bg-[#111214] dark:hover:bg-white/[0.06]"
+                              >
+                                <span className="flex h-9 w-9 items-center justify-center rounded-md bg-white text-zinc-500 dark:bg-white/10 dark:text-zinc-300">
+                                  <Icon className="h-4 w-4" />
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">{option.label}</span>
+                                  <span className="block text-xs text-zinc-500 dark:text-zinc-400">{option.description}</span>
+                                </span>
+                              </FormLabel>
+                            </FormItem>
+                          );
+                        })}
                       </RadioGroup>
                     </FormControl>
                     <FormMessage />
@@ -190,8 +178,8 @@ export const CreateChannelModal = () => {
                 )}
               />
             </div>
-            <DialogFooter className="bg-gray-100 px-6 py-4">
-              <Button type="submit" disabled={isPending}>
+            <DialogFooter className="border-t border-zinc-200 bg-zinc-50 px-6 py-4 dark:border-white/10 dark:bg-[#18191c]">
+              <Button type="submit" disabled={isPending} className="bg-indigo-600 text-white hover:bg-indigo-500">
                 {isPending ? "Creating..." : "Create"}
               </Button>
             </DialogFooter>

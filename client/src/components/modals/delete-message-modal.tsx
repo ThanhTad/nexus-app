@@ -40,9 +40,9 @@ export const DeleteMessageModal = () => {
 
   return (
     <Dialog open={isModalOpen} onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent className="border-zinc-200 bg-white text-zinc-900 dark:border-white/10 dark:bg-[#1f2125] dark:text-zinc-100">
         <DialogHeader>
-          <DialogTitle>Delete Message</DialogTitle>
+          <DialogTitle className="text-xl">Delete Message</DialogTitle>
           <DialogDescription>
             Are you sure you want to do this? <br />
             The message will be permanently deleted.
@@ -52,7 +52,7 @@ export const DeleteMessageModal = () => {
           <Button disabled={isLoading} onClick={onClose} variant="ghost">
             Cancel
           </Button>
-          <Button disabled={isLoading} onClick={onConfirm} variant="default">
+          <Button disabled={isLoading} onClick={onConfirm} variant="destructive">
             Confirm
           </Button>
         </DialogFooter>
