@@ -24,18 +24,16 @@ export const NavigationItem = ({ id, imageUrl, name }: NavigationItemProps) => {
 
   return (
     <ActionTooltip side="right" align="center" label={name}>
-      {/* 
-        Sử dụng `div` thay vì `button` nếu không muốn hiệu ứng focus mặc định.
-        Hoặc vẫn có thể dùng `button` nhưng thêm các class để reset style.
-      */}
-      <div
+      <button
+        type="button"
         onClick={onClick}
-        className="group relative flex items-center cursor-pointer"
+        aria-label={`Open ${name}`}
+        className="group relative flex items-center nexus-focus-ring"
       >
         {/* Thanh chỉ báo active ở bên trái */}
         <div
           className={cn(
-            "absolute left-0 bg-primary rounded-r-full transition-all w-[4px]",
+            "absolute left-0 w-[4px] rounded-r-full bg-zinc-900 transition-all dark:bg-white",
             !isActive && "group-hover:h-[20px]",
             isActive ? "h-[36px]" : "h-[8px]"
           )}
@@ -43,13 +41,13 @@ export const NavigationItem = ({ id, imageUrl, name }: NavigationItemProps) => {
         {/* Icon server */}
         <div
           className={cn(
-            "relative group flex mx-3 h-[48px] w-[48px] rounded-[24px] group-hover:rounded-[16px] transition-all overflow-hidden",
-            isActive && "bg-primary/10 text-primary rounded-[16px]" // Style khi active
+            "relative mx-3 flex h-[48px] w-[48px] overflow-hidden rounded-[24px] bg-zinc-200 shadow-sm ring-1 ring-black/5 transition-all duration-200 group-hover:rounded-[16px] dark:bg-[#313338] dark:ring-white/5",
+            isActive && "rounded-[16px] ring-2 ring-[var(--nexus-brand)]"
           )}
         >
-          <Image fill src={imageUrl} alt="Server" />
+          <Image fill src={imageUrl} alt={name} className="object-cover" />
         </div>
-      </div>
+      </button>
     </ActionTooltip>
   );
 };
