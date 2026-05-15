@@ -12,14 +12,26 @@ interface FileUploadProps {
   onChange: (url?: string) => void;
   value: string;
   endpoint: keyof OurFileRouter;
+  onUploadStateChange?: (isUploading: boolean) => void;
 }
 
-export const FileUpload = ({ onChange, value, endpoint }: FileUploadProps) => {
+export const FileUpload = ({
+  onChange,
+  value,
+  endpoint,
+  onUploadStateChange,
+}: FileUploadProps) => {
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
+  const updateUploading = (nextUploading: boolean) => {
+    setIsUploading(nextUploading);
+    onUploadStateChange?.(nextUploading);
+  };
+
   const handleRemove = () => {
     setLocalPreview(null);
+    updateUploading(false);
     onChange("");
   };
 
@@ -55,18 +67,18 @@ export const FileUpload = ({ onChange, value, endpoint }: FileUploadProps) => {
         mode: "auto",
       }}
       onUploadBegin={(files) => {
-        setIsUploading(true);
+        updateUploading(true);
         if (Array.isArray(files) && files[0] instanceof File) {
           setLocalPreview(URL.createObjectURL(files[0]));
         }
       }}
       onClientUploadComplete={(res) => {
-        setIsUploading(false);
+        updateUploading(false);
         setLocalPreview(null);
         onChange(res?.[0].url);
       }}
       onUploadError={(error: Error) => {
-        setIsUploading(false);
+        updateUploading(false);
         setLocalPreview(null);
         toast.error(`Upload failed: ${error.message}`);
       }}

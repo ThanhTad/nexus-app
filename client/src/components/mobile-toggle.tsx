@@ -17,12 +17,17 @@ export const MobileToggle = ({ server, profile }: MobileToggleProps) => {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden">
-          <Menu />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="mr-1 md:hidden"
+          aria-label="Open navigation"
+        >
+          <Menu className="h-5 w-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="p-0 flex gap-0">
-        <div className="w-[72px]">
+      <SheetContent side="left" className="flex w-[312px] gap-0 border-r border-white/10 p-0 sm:max-w-[312px]">
+        <div className="w-[72px] shrink-0">
           <NavigationSidebar />
         </div>
         {/* Truyền server vào đây */}

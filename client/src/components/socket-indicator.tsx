@@ -1,25 +1,27 @@
 "use client";
 
 import { useSocket } from "@/components/providers/socket-provider";
-import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 export const SocketIndicator = () => {
-  // Lấy trạng thái isConnected từ context
   const { isConnected } = useSocket();
 
-  // Nếu đang kết nối lại hoặc mất kết nối
-  if (!isConnected) {
-    return (
-      <Badge variant="outline" className="bg-yellow-600 text-white border-none">
-        Fallback: Polling for updates
-      </Badge>
-    );
-  }
-
-  // Nếu kết nối thành công
   return (
-    <Badge variant="outline" className="bg-emerald-600 text-white border-none">
-      Live
-    </Badge>
+    <div
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold uppercase tracking-wide",
+        isConnected
+          ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+          : "border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      )}
+    >
+      <span
+        className={cn(
+          "h-1.5 w-1.5 rounded-full",
+          isConnected ? "bg-emerald-500" : "bg-amber-500",
+        )}
+      />
+      {isConnected ? "Live" : "Connecting"}
+    </div>
   );
 };

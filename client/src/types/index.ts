@@ -98,6 +98,8 @@ export interface Message {
   memberId: string;
   channelId: string;
   deleted: boolean;
+  isEdited: boolean;
+  replyToId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -130,6 +132,9 @@ export interface DirectMessage {
   conversationId: string;
 
   deleted: boolean;
+  isEdited: boolean;
+  replyToId: string | null;
+  replyTo?: (DirectMessage & { profile: Profile }) | null;
   createdAt: string; // ISO date string
   updatedAt: string; // ISO date string
 }
@@ -194,6 +199,7 @@ export type MessageWithMemberWithProfile = Message & {
   member: Member & {
     profile: Profile;
   };
+  replyTo?: (Message & { member: Member & { profile: Profile } }) | null;
 };
 
 // Định nghĩa cấu trúc dữ liệu mà API phân trang trả về
@@ -222,7 +228,8 @@ export type ModalType =
   | "editChannel"
   | "messageFile"
   | "deleteMessage"
-  | "deleteAccount";
+  | "deleteAccount"
+  | "newConversation";
 
 /**
  * Định nghĩa các kiểu dữ liệu cơ bản có thể được dùng làm
@@ -241,7 +248,8 @@ export type QueryParams = Record<string, QueryValue>;
  * Ví dụ: khi mở modal "editChannel", bạn cần truyền thông tin của server và channel đó.
  */
 export interface ModalData {
-  server?: Server;
+  server?: Server | FullServer | ServerWithMembersWithProfiles;
+  currentMember?: MemberWithProfile;
   channel?: Channel;
   channelType?: ChannelType;
   apiUrl?: string;
