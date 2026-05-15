@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import axios, { AxiosInstance } from "axios";
-import { useMemo } from "react";
+import { useEffect } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
@@ -20,9 +20,9 @@ const axiosInstance = axios.create({
 export const useApiClient = (): AxiosInstance => {
   const { getToken } = useAuth();
 
-  // 2. Sử dụng useMemo để chỉ chạy logic này một lần duy nhất
-  // khi component được mount lần đầu (hoặc khi getToken thay đổi, điều này hiếm khi xảy ra).
-  useMemo(() => {
+  // 2. Sử dụng useEffect để đăng ký side effect (gắn interceptor)
+  // và dọn dẹp khi unmount.
+  useEffect(() => {
     // 3. Gắn interceptor vào instance chung
     const requestInterceptor = axiosInstance.interceptors.request.use(
       async (config) => {
@@ -36,10 +36,8 @@ export const useApiClient = (): AxiosInstance => {
       (error) => Promise.reject(error)
     );
 
-    // 4. (Optional but good practice) Cleanup function
-    // Mặc dù không hoàn toàn cần thiết vì instance là singleton,
-    // nhưng đây là cách làm sạch sẽ để gỡ bỏ interceptor nếu hook bị unmount.
-    // Tuy nhiên, trong thực tế, hook này sẽ tồn tại suốt vòng đời ứng dụng.
+    // 4. Cleanup function
+    // Rất quan trọng để tránh memory leak (cộng dồn interceptor mỗi khi component re-render)
     return () => {
       axiosInstance.interceptors.request.eject(requestInterceptor);
     };

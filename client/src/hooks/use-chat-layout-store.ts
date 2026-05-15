@@ -6,6 +6,7 @@ interface ChatLayoutStore {
 
   isChatSidebarOpen: boolean;
   toggleChatSidebar: () => void;
+  setChatSidebarOpen: (isOpen: boolean) => void;
 }
 
 export const useChatLayoutStore = create<ChatLayoutStore>((set) => ({
@@ -16,4 +17,5 @@ export const useChatLayoutStore = create<ChatLayoutStore>((set) => ({
   isChatSidebarOpen: true, // Mặc định mở
   toggleChatSidebar: () =>
     set((state) => ({ isChatSidebarOpen: !state.isChatSidebarOpen })),
+  setChatSidebarOpen: (isChatSidebarOpen) => set({ isChatSidebarOpen }),
 }));

@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import { useQueryClient, QueryKey, InfiniteData } from "@tanstack/react-query";
 import { useSocket } from "@/components/providers/socket-provider";
-import { MessageWithMemberWithProfile, PaginatedResponse } from "@/types";
+import {
+  DirectMessage,
+  MessageWithMemberWithProfile,
+  PaginatedResponse,
+} from "@/types";
 
 interface ChatSocketProps {
   addKey: string;
@@ -30,11 +34,10 @@ export const useChatSocket = ({
       socket.emit("joinConversation", { conversationId: chatId });
     }
 
-    type QueryData = InfiniteData<
-      PaginatedResponse<MessageWithMemberWithProfile>
-    >;
+    type ChatSocketMessage = MessageWithMemberWithProfile | DirectMessage;
+    type QueryData = InfiniteData<PaginatedResponse<ChatSocketMessage>>;
 
-    const handleUpdate = (message: MessageWithMemberWithProfile) => {
+    const handleUpdate = (message: ChatSocketMessage) => {
       queryClient.setQueryData<QueryData>(queryKey, (oldData) => {
         if (!oldData) return oldData;
 
@@ -49,12 +52,8 @@ export const useChatSocket = ({
       });
     };
 
-    const handleAdd = (message: MessageWithMemberWithProfile) => {
-      console.log("SOCKET: Received new message:", message);
-
+    const handleAdd = (message: ChatSocketMessage) => {
       queryClient.setQueryData<QueryData>(queryKey, (oldData) => {
-        console.log("SOCKET: Old data cache:", oldData);
-
         if (!oldData || !oldData.pages || oldData.pages.length === 0) {
           return {
             pages: [{ items: [message], nextCursor: null }],
@@ -65,6 +64,9 @@ export const useChatSocket = ({
         const newPages = [...oldData.pages];
 
         const firstPage = newPages[0];
+        if (firstPage.items.some((item) => item.id === message.id)) {
+          return oldData;
+        }
 
         newPages[0] = {
           ...firstPage,
@@ -74,8 +76,6 @@ export const useChatSocket = ({
           ...oldData,
           pages: newPages,
         };
-
-        console.log("SOCKET: New data to be set:", newData);
 
         return newData;
       });
