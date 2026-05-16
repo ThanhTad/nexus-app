@@ -4,21 +4,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MemberRole, Prisma, Profile } from '@prisma/client';
+import { Prisma, Profile } from '@prisma/client';
 import { ChannelChatGateway } from 'src/gateways/channel-chat.gateway';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { isModerationRole } from 'src/utils/role.utils';
 
-const MODERATION_ROLES = new Set<MemberRole>([
-  MemberRole.ADMIN,
-  MemberRole.MODERATOR,
-]);
 
 @Injectable()
 export class MessagesService {
   constructor(
     private prisma: PrismaService,
     private chatGateway: ChannelChatGateway,
-  ) {}
+  ) { }
 
   /**
    * Lấy tin nhắn của một channel với phân trang dựa trên con trỏ.
@@ -60,15 +57,53 @@ export class MessagesService {
     const queryOptions: Prisma.MessageFindManyArgs = {
       take: batchSize,
       where: { channelId },
-      include: {
+      select: {
+        id: true,
+        content: true,
+        fileUrl: true,
+        channelId: true,
+        memberId: true,
+        replyToId: true,
+        createdAt: true,
+        updatedAt: true,
+        isEdited: true,
+        deleted: true,
         member: {
-          include: { profile: true },
+          select: {
+            id: true,
+            role: true,
+            profile: {
+              select: {
+                id: true,
+                name: true,
+                imageUrl: true,
+              },
+            },
+          },
+        },
+        replyTo: {
+          select: {
+            id: true,
+            content: true,
+            member: {
+              select: {
+                profile: {
+                  select: {
+                    id: true,
+                    name: true,
+                    imageUrl: true,
+                  },
+                },
+              },
+            },
+          },
         },
       },
       orderBy: {
         createdAt: 'desc',
       },
     };
+
     if (cursor) {
       queryOptions.cursor = { id: cursor };
       queryOptions.skip = 1;
@@ -89,7 +124,6 @@ export class MessagesService {
       throw new BadRequestException('Message content cannot be empty');
     }
 
-    // Check message exists and ownership
     const message = await this.prisma.message.findFirst({
       where: { id: messageId, deleted: false },
       select: {
@@ -107,14 +141,12 @@ export class MessagesService {
       throw new ForbiddenException('You cannot edit this message');
     }
 
-    // Update message
     const updatedMessage = await this.prisma.message.update({
       where: { id: messageId },
-      data: { content },
+      data: { content, isEdited: true },
       include: { member: { include: { profile: true } } },
     });
 
-    // Emit event
     const updateKey = `chat:${updatedMessage.channelId}:messages:update`;
     this.chatGateway.server
       .to(updatedMessage.channelId)
@@ -124,7 +156,6 @@ export class MessagesService {
   }
 
   async deleteMessage(messageId: string, profile: Profile) {
-    // Check message exists and get serverId
     const message = await this.prisma.message.findUnique({
       where: { id: messageId, deleted: false },
       select: {
@@ -139,7 +170,6 @@ export class MessagesService {
       throw new NotFoundException('Message not found or has been deleted');
     }
 
-    // Check membership
     const currentUserMember = await this.prisma.member.findFirst({
       where: {
         serverId: message.channel.serverId,
@@ -152,15 +182,13 @@ export class MessagesService {
       throw new ForbiddenException('You are not a member of this server');
     }
 
-    // Check permissions
     const isOwner = message.member.profileId === profile.id;
-    const isAdminOrMod = MODERATION_ROLES.has(currentUserMember.role);
+    const isAdminOrMod = isModerationRole(currentUserMember.role);
 
     if (!isOwner && !isAdminOrMod) {
       throw new ForbiddenException('You cannot delete this message');
     }
 
-    // Soft delete
     const deletedMessage = await this.prisma.message.update({
       where: { id: messageId },
       data: {
@@ -171,7 +199,6 @@ export class MessagesService {
       include: { member: { include: { profile: true } } },
     });
 
-    // Emit event
     const updateKey = `chat:${deletedMessage.channelId}:messages:update`;
     this.chatGateway.server
       .to(deletedMessage.channelId)

@@ -1,4 +1,7 @@
 import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -7,10 +10,15 @@ import { CreateServerDto } from './dto/create-server.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { v4 as uuidv4 } from 'uuid';
 import { MemberRole, Prisma } from '@prisma/client';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
+import type { RedisClientType } from 'redis';
 
 @Injectable()
 export class ServersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Inject(REDIS_CLIENT) private redisClient: RedisClientType,
+  ) { }
 
   private async getProfileOrThrow(userId: string) {
     const profile = await this.prisma.profile.findUnique({
@@ -118,43 +126,56 @@ export class ServersService {
   async joinServerByInvite(inviteCode: string, userId: string) {
     const profile = await this.getProfileOrThrow(userId);
 
-    const server = await this.prisma.server.findUnique({
-      where: {
-        inviteCode: inviteCode,
-      },
-      include: {
-        members: {
+    // Sử dụng Prisma Transaction để tránh Race Condition
+    return await this.prisma.$transaction(async (tx) => {
+      const server = await tx.server.findUnique({
+        where: {
+          inviteCode: inviteCode,
+        },
+        include: {
+          members: {
+            where: {
+              profileId: profile.id,
+            },
+          },
+        },
+      });
+
+      if (!server) {
+        throw new NotFoundException(
+          'Server not found or invalid invite code',
+        );
+      }
+
+      // Nếu đã là thành viên thì trả về luôn
+      if (server.members.length > 0) {
+        return server;
+      }
+
+      // Tạo member mới trong transaction
+      try {
+        const updateServer = await tx.server.update({
           where: {
-            profileId: profile.id,
+            id: server.id,
           },
-        },
-      },
-    });
-
-    if (!server) {
-      throw new NotFoundException(
-        'Server not found or you are already a member',
-      );
-    }
-
-    if (server.members.length > 0) {
-      return server;
-    }
-
-    const updateServer = await this.prisma.server.update({
-      where: {
-        id: server.id,
-      },
-      data: {
-        members: {
-          create: {
-            profileId: profile.id,
-            role: MemberRole.GUEST,
+          data: {
+            members: {
+              create: {
+                profileId: profile.id,
+                role: MemberRole.GUEST,
+              },
+            },
           },
-        },
-      },
+        });
+
+        return updateServer;
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          return server;
+        }
+        throw error;
+      }
     });
-    return updateServer;
   }
 
   /**
@@ -198,5 +219,59 @@ export class ServersService {
       );
     }
     return server;
+  }
+
+  async delete(serverId: string, userId: string) {
+    const profile = await this.getProfileOrThrow(userId);
+
+    try {
+      const server = await this.prisma.server.delete({
+        where: { id: serverId, profileId: profile.id },
+      });
+
+      return server;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code == 'P2025') {
+          throw new ForbiddenException(
+            'Server not found or you are not the owner of this server',
+          );
+        }
+      }
+
+      throw error;
+    }
+  }
+
+  async leaveServer(serverId: string, userId: string) {
+    const profile = await this.getProfileOrThrow(userId);
+
+    try {
+      const server = await this.prisma.server.findUnique({
+        where: { id: serverId },
+      });
+
+      if (!server) {
+        throw new NotFoundException('Server not found');
+      }
+
+      if (server.profileId == profile.id) {
+        throw new BadRequestException(
+          'You cannot leave your own server. You must delete it instead.',
+        );
+      }
+
+      const cacheKey = `member:${profile.id}:${serverId}`;
+      await this.redisClient.del(cacheKey);
+
+      const updatedServer = await this.prisma.server.update({
+        where: { id: serverId, members: { some: { profileId: profile.id } } },
+        data: { members: { deleteMany: { profileId: profile.id } } },
+      });
+
+      return updatedServer;
+    } catch (error) {
+      throw error;
+    }
   }
 }

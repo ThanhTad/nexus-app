@@ -7,10 +7,11 @@ import { CreateChannelDto } from './dto/create-channel.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { Member } from '@prisma/client';
 import { UpdateChannelDto } from './dto/update-channel.dto';
+import { isModerationRole } from 'src/utils/role.utils';
 
 @Injectable()
 export class ChannelsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   /**
    * API 1: Tạo một Channel mới trong một Server
@@ -93,10 +94,24 @@ export class ChannelsService {
       throw new ForbiddenException('Cannot rename the "general" channel. ');
     }
 
+    const channel = await this.prisma.channel.findFirst({
+      where: { id: channelId, serverId },
+    });
+
+    if (!channel) {
+      throw new NotFoundException('Channel not found');
+    }
+
+    const isAdminOrMod = isModerationRole(member.role);
+    const isOwner = channel.profileId === member.profileId;
+
+    if (!isOwner && !isAdminOrMod) {
+      throw new ForbiddenException('You do not have permission to update this channel');
+    }
+
     return await this.prisma.server.update({
       where: {
-        id: serverId,
-        members: { some: { id: member.id } },
+        id: serverId
       },
       data: {
         channels: {
@@ -122,10 +137,28 @@ export class ChannelsService {
    * @param member
    */
   async delete(serverId: string, channelId: string, member: Member) {
+    const channel = await this.prisma.channel.findFirst({
+      where: { id: channelId, serverId },
+    });
+
+    if (!channel) {
+      throw new NotFoundException('Channel not found');
+    }
+
+    if (channel.name === 'general') {
+      throw new ForbiddenException('Cannot delete the "general" channel.');
+    }
+
+    const isAdminOrMod = isModerationRole(member.role);
+    const isOwner = channel.profileId === member.profileId;
+
+    if (!isAdminOrMod && !isOwner) {
+      throw new ForbiddenException('You do not have permission to delete this channel.');
+    }
+
     return await this.prisma.server.update({
       where: {
         id: serverId,
-        members: { some: { id: member.id } },
       },
       data: {
         channels: {

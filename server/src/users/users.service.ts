@@ -3,10 +3,26 @@ import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
-  async findAll() {
-    return this.prisma.profile.findMany();
+  async findAllPaginated(skip: number, take: number) {
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.profile.findMany({
+        skip,
+        take,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.profile.count(),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page: Math.floor(skip / take) + 1,
+        lastPage: Math.ceil(total / take),
+      },
+    };
   }
 
   async findOneByClerkId(userId: string) {

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -107,5 +108,41 @@ export class ConversationsService {
 
     // Return the data directly without the .map()
     return conversations;
+  }
+
+  async findOneForProfile(conversationId: string, profileId: string) {
+    const conversation = await this.prisma.conversation.findFirst({
+      where: {
+        id: conversationId,
+        OR: [{ profileOneId: profileId }, { profileTwoId: profileId }],
+      },
+      include: { profileOne: true, profileTwo: true },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found.');
+    }
+
+    return conversation;
+  }
+
+  async getOrCreateByEmail(profileOneId: string, profileTwoEmail: string) {
+    const profileTwo = await this.prisma.profile.findUnique({
+      where: { email: profileTwoEmail },
+    });
+
+    if (!profileTwo) {
+      throw new NotFoundException(
+        `No user found with email: ${profileTwoEmail}`,
+      );
+    }
+
+    if (profileOneId == profileTwo.id) {
+      throw new BadRequestException(
+        'Cannot create a conversation with yourself',
+      );
+    }
+
+    return this.getOrCreate(profileOneId, profileTwo.id);
   }
 }

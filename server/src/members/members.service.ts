@@ -1,14 +1,20 @@
 import {
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { MemberRole, Prisma } from '@prisma/client';
+import type { RedisClientType } from 'redis';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { REDIS_CLIENT } from 'src/redis/redis.constants';
 
 @Injectable()
 export class MembersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Inject(REDIS_CLIENT) private redisClient: RedisClientType,
+  ) {}
 
   /**
    * Lấy thông tin thành viên của người dùng hiện tại trong một server cụ thể.
@@ -16,11 +22,9 @@ export class MembersService {
    * @param userId - ID của người dùng hiện tại (từ Clerk token).
    */
   async findMyMemberProfile(serverId: string, userId: string) {
-    // 1. Tìm profile của người dùng dựa trên userId từ Clerk.
     const member = await this.prisma.member.findFirst({
       where: {
         serverId: serverId,
-        // Tìm member có profile mà userId của profile đó khớp với userId được cung cấp
         profile: {
           userId: userId,
         },
@@ -111,6 +115,11 @@ export class MembersService {
     initiatorProfileId: string,
   ) {
     try {
+      const targetMember = await this.prisma.member.findUnique({
+        where: { id: memberId },
+        select: { profileId: true },
+      });
+
       const updatedServer = await this.prisma.server.update({
         where: {
           id: serverId,
@@ -138,6 +147,11 @@ export class MembersService {
           },
         },
       });
+
+      if (targetMember) {
+        const cacheKey = `member:${targetMember.profileId}:${serverId}`;
+        await this.redisClient.del(cacheKey);
+      }
 
       return updatedServer;
     } catch (error) {
