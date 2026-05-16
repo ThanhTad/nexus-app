@@ -1,6 +1,14 @@
-import { Inject, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Logger,
+  UseGuards,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
+  ConnectedSocket,
+  MessageBody,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -12,20 +20,12 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import type { Message } from '@prisma/client';
 import { REDIS_CLIENT } from 'src/redis/redis.constants';
+import { WsProfilePipe } from 'src/auth/pipes/ws-profile.pipe';
+import { SendMessageWsDto } from './dto/send-message.dto';
+import type { AuthenticatedSocket } from 'src/types/socket';
+import { WsThrottlerGuard } from 'src/auth/guards/ws-throttler.guard';
 
-interface AuthenticatedSocket extends Socket {
-  data: { userId?: string };
-}
-
-interface CachedMembership {
-  serverId: string;
-  memberId: string;
-}
-
-interface UserCacheData {
-  memberships: CachedMembership[];
-}
-
+@UsePipes(WsProfilePipe)
 @WebSocketGateway({
   cors: { origin: process.env.FRONTEND_URL, credentials: true },
 })
@@ -37,67 +37,96 @@ export class ChannelChatGateway {
     private prisma: PrismaService,
     @Inject(REDIS_CLIENT) private redisClient: RedisClientType,
     @InjectQueue('moderation') private moderationQueue: Queue,
-  ) {}
+  ) { }
 
   @SubscribeMessage('joinChannel')
-  async handleJoinChannel(client: Socket, channelId: string): Promise<void> {
+  async handleJoinChannel(client: AuthenticatedSocket, channelId: string): Promise<void> {
+    const profile = client.data.profile;
+    if (!profile) return;
+
     await client.join(channelId);
     this.logger.log(`Client ${client.id} joined channel: ${channelId}`);
   }
 
+  @UseGuards(WsThrottlerGuard)
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   @SubscribeMessage('sendMessage')
   async handleSendMessage(
-    client: Socket,
-    payload: {
-      content: string;
-      fileUrl?: string;
-      channelId: string;
-      serverId: string;
-    },
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() payload: SendMessageWsDto,
   ) {
-    const { content, fileUrl, channelId, serverId } = payload;
-    const userId = (client as AuthenticatedSocket).data.userId;
+    const { content, fileUrl, channelId, serverId, replyToId } = payload;
 
-    if (!userId) return;
+    const profile = client.data.profile;
+    if (!profile) return;
 
     try {
-      let memberId: string | undefined;
+      const memberCacheKey = `member:${profile.id}:${serverId}`;
+      let memberId = await this.redisClient.get(memberCacheKey);
 
-      // Tối ưu #2: Kiểm tra cache trước khi query DB
-      const cachedString = await this.redisClient.get(`user-cache:${userId}`);
-      if (cachedString) {
-        const parsedData: unknown = JSON.parse(cachedString);
-        if (
-          typeof parsedData === 'object' &&
-          parsedData !== null &&
-          'memberships' in parsedData &&
-          Array.isArray((parsedData as UserCacheData).memberships)
-        ) {
-          const cachedData = parsedData as UserCacheData;
-
-          const membership = cachedData.memberships.find(
-            (m) => m.serverId === serverId,
-          );
-          memberId = membership?.memberId;
-        }
-      }
-
-      // Cache miss, fallback to DB
       if (!memberId) {
-        const profile = await this.prisma.profile.findUnique({
-          where: { userId },
-        });
-        if (!profile) throw new Error('Profile not found');
         const member = await this.prisma.member.findFirst({
           where: { serverId, profileId: profile.id },
+          select: { id: true },
         });
+
         if (!member) throw new Error('User is not a member of this server');
+
         memberId = member.id;
+
+        await this.redisClient.set(memberCacheKey, memberId, {
+          expiration: {
+            type: 'EX',
+            value: 86400,
+          },
+        });
       }
 
       const message = await this.prisma.message.create({
-        data: { content, fileUrl, channelId, memberId },
-        include: { member: { include: { profile: true } } },
+        data: { content, fileUrl, channelId, memberId, replyToId },
+        // THAY ĐỔI include -> select ĐỂ GIẢM KÍCH THƯỚC PAYLOAD
+        select: {
+          id: true,
+          content: true,
+          fileUrl: true,
+          channelId: true,
+          memberId: true,
+          replyToId: true,
+          createdAt: true,
+          updatedAt: true,
+          isEdited: true,
+          deleted: true,
+          member: {
+            select: {
+              id: true,
+              role: true,
+              profile: {
+                select: {
+                  id: true,
+                  name: true,
+                  imageUrl: true,
+                },
+              },
+            },
+          },
+          replyTo: {
+            select: {
+              id: true,
+              content: true,
+              member: {
+                select: {
+                  profile: {
+                    select: {
+                      id: true,
+                      name: true,
+                      imageUrl: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       });
 
       const addKey = `chat:${channelId}:messages`;
@@ -113,7 +142,8 @@ export class ChannelChatGateway {
   }
 
   @SubscribeMessage('startTyping')
-  handleStartTyping(client: Socket, payload: { channelId: string }): void {
+  handleStartTyping(client: AuthenticatedSocket, payload: { channelId: string }): void {
+    if (!client.data.profile) return;
     client.to(payload.channelId).emit('userTyping', {
       socketId: client.id,
       channelId: payload.channelId,
@@ -121,7 +151,8 @@ export class ChannelChatGateway {
   }
 
   @SubscribeMessage('stopTyping')
-  handleStopTyping(client: Socket, payload: { channelId: string }): void {
+  handleStopTyping(client: AuthenticatedSocket, payload: { channelId: string }): void {
+    if (!client.data.profile) return;
     client.to(payload.channelId).emit('userStoppedTyping', {
       socketId: client.id,
       channelId: payload.channelId,

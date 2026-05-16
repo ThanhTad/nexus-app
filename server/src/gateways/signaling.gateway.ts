@@ -36,7 +36,7 @@ export class SignalingGateway implements OnGatewayDisconnect {
   constructor(
     @Inject(REDIS_CLIENT) private redisClient: RedisClientType,
     private prisma: PrismaService,
-  ) {}
+  ) { }
 
   private async getServerIdByChannelId(
     channelId: string,
@@ -87,7 +87,7 @@ export class SignalingGateway implements OnGatewayDisconnect {
         `voice-channel:${channel.id}`,
       );
 
-      const users = Object.entries(rawUsers).map(([socketId, userId]) => ({
+      const users = Object.entries(rawUsers).map(([userId, socketId]) => ({
         userId,
         socketId,
       }));
@@ -114,23 +114,34 @@ export class SignalingGateway implements OnGatewayDisconnect {
   async handleDisconnect(client: AuthenticatedSocket) {
     const { userId, voiceChannelId, serverId } = client.data;
     if (userId && voiceChannelId) {
-      await this.redisClient.hDel(`voice-channel:${voiceChannelId}`, client.id);
-      this.server
-        .to(voiceChannelId)
-        .emit('user-left-voice', { userId, socketId: client.id });
-
-      if (serverId) {
-        this.server.to(`server:${serverId}`).emit('server-voice-update', {
-          type: 'leave',
-          userId,
-          voiceChannelId,
-          socketId: client.id,
-        });
-      }
-
-      this.logger.log(
-        `User ${userId} (${client.id}) auto-left voice channel ${voiceChannelId} on disconnect.`,
+      const currentSocketId = await this.redisClient.hGet(
+        `voice-channel:${voiceChannelId}`,
+        userId,
       );
+
+      if (currentSocketId === client.id) {
+        await this.redisClient.hDel(`voice-channel:${voiceChannelId}`, userId);
+
+        this.server
+          .to(voiceChannelId)
+          .emit('user-left-voice', { userId, socketId: client.id });
+
+        if (serverId) {
+          this.server.to(`server:${serverId}`).emit('server-voice-update', {
+            type: 'leave',
+            userId,
+            voiceChannelId,
+            socketId: client.id,
+          });
+        }
+        this.logger.log(
+          `User ${userId} (${client.id}) auto-left voice channel ${voiceChannelId} on disconnect.`,
+        );
+      } else {
+        this.logger.log(
+          `User ${userId} reconnect detected. Skipped removing from voice channel.`,
+        );
+      }
     }
   }
 
@@ -153,8 +164,8 @@ export class SignalingGateway implements OnGatewayDisconnect {
 
     await this.redisClient.hSet(
       `voice-channel:${voiceChannelId}`,
-      client.id,
       userId,
+      client.id,
     );
     client.data.voiceChannelId = voiceChannelId;
     await client.join(voiceChannelId);
@@ -190,7 +201,7 @@ export class SignalingGateway implements OnGatewayDisconnect {
     const userId = client.data.userId;
     if (!voiceChannelId || !userId) return;
 
-    await this.redisClient.hDel(`voice-channel:${voiceChannelId}`, client.id);
+    await this.redisClient.hDel(`voice-channel:${voiceChannelId}`, userId);
     client.data.voiceChannelId = undefined;
 
     await client.leave(voiceChannelId);
@@ -214,9 +225,6 @@ export class SignalingGateway implements OnGatewayDisconnect {
     this.logger.log(
       `User ${userId} (${client.id}) left voice channel: ${voiceChannelId}`,
     );
-    client
-      .to(voiceChannelId)
-      .emit('user-left-voice', { userId, socketId: client.id });
   }
 
   @SubscribeMessage('webrtc-offer')

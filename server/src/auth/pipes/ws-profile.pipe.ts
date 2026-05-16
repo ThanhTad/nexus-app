@@ -16,8 +16,14 @@ export class WsProfilePipe implements PipeTransform {
   ) {}
 
   async transform(client: AuthenticatedSocket): Promise<AuthenticatedSocket> {
-    if (client.data.profile) {
+    if (!client || typeof client !== 'object' || !client.handshake) {
       return client;
+    }
+
+    client.data = client.data || {};
+
+    if (client.data.profile) {
+      return client as AuthenticatedSocket;
     }
 
     const userId = client.data.userId;
